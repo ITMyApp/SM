@@ -30,7 +30,7 @@
 /* Fix sovrapposizione con la status bar di iPhone (orologio/batteria/segnale) quando l'app
 è aperta a schermo intero da Home. env(safe-area-inset-top) viene calcolato automaticamente
 da iOS in base al modello (notch, Dynamic Island, o nessuno) — nessun valore fisso necessario.
-Richiede "viewport-fit=cover" nel meta viewport (già presente) per avere effetto reale. /
+Richiede "viewport-fit=cover" nel meta viewport (già presente) per avere effetto reale. */
 body { padding-top: env(safe-area-inset-top); }
 .ff-serif { font-family: 'Fraunces', serif; }
 .ff-sans { font-family: 'IBM Plex Sans', sans-serif; }
@@ -41,7 +41,7 @@ select { appearance: none; -webkit-appearance: none; }
 .no-scrollbar { scrollbar-width: none; }
 /* iOS Safari ingrandisce automaticamente la pagina quando il campo attivo ha font-size
 inferiore a 16px: forzandolo qui su tutti i campi, lo zoom non scatta più — resta
-solo l'apparizione della tastiera, come richiesto. /
+solo l'apparizione della tastiera, come richiesto. */
 input, select, textarea { font-size: 16px !important; }
 </style>
 </head>
@@ -328,6 +328,53 @@ function calcolaRankingRelativo(clienti, appuntamenti) {
   });
   return mappa;
 }
+// ---------- Logica contabile pagamenti ----------
+const arrotonda2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// Giorno di "fine servizio": Pensione = RICONSEGNA; Passeggiata/Visita = giorno del servizio.
+function giornoContabileAppuntamento(a) {
+  return a.tipo === "Pensione" ? a.dataRiconsegna : a.dataRitiro;
+}
+
+// Quota che slitta a dopo (o resta "in attesa").
+// - flag attivo (default)                -> 0
+// - flag disattivo, importo vuoto        -> tutto il totale
+// - flag disattivo, importo compilato    -> solo quell'importo (max il totale)
+function importoDifferitoEffettivo(a) {
+  if (a.pagamentoAFineServizio !== false) return 0;
+  const tot = Number(a.tariffaTotale) || 0;
+  const imp = Number(a.importoDifferito) || 0;
+  return (imp <= 0 || imp >= tot) ? tot : imp;
+}
+
+// Scompone un appuntamento in MOVIMENTI di incasso { data, importo, differito }.
+// data = null  ->  "in attesa senza data": non compare in grafici né popup.
+function movimentiIncasso(a) {
+  const tot = Number(a.tariffaTotale) || 0;
+  const differito = importoDifferitoEffettivo(a);
+  const subito = arrotonda2(tot - differito);
+  const mov = [];
+  if (subito > 0) mov.push({ data: giornoContabileAppuntamento(a), importo: subito, differito: false });
+  if (differito > 0) mov.push({ data: a.dataPagamento || null, importo: arrotonda2(differito), differito: true });
+  return mov;
+}
+
+// Movimenti datati (per i grafici). Gli annullati non generano incasso.
+function movimentiDatati(appuntamenti) {
+  return appuntamenti
+    .filter((a) => a.stato !== "annullato")
+    .flatMap((a) => movimentiIncasso(a))
+    .filter((m) => m.data);
+}
+
+// Quota ancora da incassare: resta in lista se la data è vuota oppure oggi/futura.
+// Dal giorno dopo la data di pagamento esce da sola (si presume riscossa).
+function quotaDaIncassare(a) {
+  if (a.stato === "annullato") return 0;
+  if (a.dataPagamento && a.dataPagamento <= OGGI_ISO) return 0;
+  return importoDifferitoEffettivo(a);
+}
+
 // ---------- Statistiche periodo (per Dashboard) ----------
 // Richiesta 8: gli appuntamenti annullati restano nel DB e continuano ad alimentare
 // statistiche e analisi — qui NON vengono esclusi di default dove serve l'analisi storica,
@@ -782,7 +829,7 @@ function DateField({ value, onChange, min }) {
     if (match) {
       const giorno = Number(match[1]);
       const mese = Number(match[2]);
-      let anno = match[3] ? Number(match[3]) : fromISO(value).getFullYear();
+      let anno = match[3] ? Number(match[3]) : (value ? fromISO(value).getFullYear() : OGGI.getFullYear());
       if (anno < 100) anno += 2000;
       const d = new Date(anno, mese - 1, giorno);
       if (!isNaN(d.getTime())) { onChange(toISO(d)); return; }
@@ -1574,14 +1621,71 @@ const { containerRef: mesiStripRef, itemRefs: mesiItemRefs, sliderStyle } = useM
   );
 }
 
+// ---------- Popup: elenco servizi (transazioni) di un cliente ----------
+function ModaleServiziCliente({ cliente, appuntamenti, animali, onClose }) {
+  const fmtData = (iso) => { const d = fromISO(iso); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
+  // Stesse regole del totale mostrato nel profilo: annullati esclusi, importo = tariffaTotale.
+  const voci = appuntamenti
+    .filter((a) => a.clienteId === cliente.id && a.stato !== "annullato")
+    .sort((x, y) => y.dataRitiro.localeCompare(x.dataRitiro) || y.oraRitiro.localeCompare(x.oraRitiro));
+  const storicoServizi = cliente.storicoServizi || 0;
+  const storicoIncasso = cliente.storicoIncassoTotale || 0;
+  const totaleServizi = storicoServizi + voci.length;
+  const totaleIncasso = arrotonda2(storicoIncasso + voci.reduce((s, a) => s + a.tariffaTotale, 0));
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
+      <div className="ff-sans w-full max-w-md rounded-[28px] p-5 sm:p-6 max-h-[85vh] overflow-y-auto modal-enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="ff-serif text-xl" style={{ color: ink }}>Servizi di {cliente.nome}</h3>
+          <button onClick={onClose}><X size={18} color={faint} /></button>
+        </div>
+        <p className="ff-sans text-sm mb-4" style={{ color: muted }}>
+          {totaleServizi} {totaleServizi === 1 ? "prenotazione" : "prenotazioni"} · totale <b style={{ color: ink }}>€{totaleIncasso}</b>
+        </p>
+        {voci.length === 0 && storicoServizi === 0 && <p className="ff-sans text-sm" style={{ color: faint }}>Nessun servizio registrato.</p>}
+        <div className="flex flex-col gap-2">
+          {voci.map((a) => {
+            const animale = animaleById(animali, a.animaleId);
+            const col = coloriServizio(a.tipo);
+            const data = a.tipo === "Pensione" && a.dataRitiro !== a.dataRiconsegna
+              ? `dal ${fmtData(a.dataRitiro)} al ${fmtData(a.dataRiconsegna)}`
+              : fmtData(a.dataRitiro);
+            return (
+              <div key={a.id} className="rounded-xl px-3.5 py-3" style={{ backgroundColor: col.bg }}>
+                <div className="flex items-center justify-between mb-0.5">
+                  <span className="text-sm font-medium" style={{ color: ink }}>{a.tipo} · {animale?.nome || "Animale"}</span>
+                  <span className="text-xs font-semibold" style={{ color: ink }}>€{a.tariffaTotale}</span>
+                </div>
+                <p className="text-xs" style={{ color: faint }}>{data}</p>
+              </div>
+            );
+          })}
+          {(storicoServizi > 0 || storicoIncasso > 0) && (
+            <div className="rounded-xl px-3.5 py-3" style={{ backgroundColor: "#F2EFE6" }}>
+              <div className="flex items-center justify-between mb-0.5">
+                <span className="text-sm font-medium" style={{ color: ink }}>Storico precedente</span>
+                <span className="text-xs font-semibold" style={{ color: ink }}>€{storicoIncasso}</span>
+              </div>
+              <p className="text-xs" style={{ color: faint }}>{storicoServizi} {storicoServizi === 1 ? "prenotazione" : "prenotazioni"} importate</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Vista: Clienti & Animali ----------
-function VistaClienti({ appuntamenti, animali, clienti, onSalvaClienteAnimale, onEliminaCliente }) {
+function VistaClienti(
+{ appuntamenti, animali, clienti, onSalvaClienteAnimale, onEliminaCliente }) {
   const [selId, setSelId] = useState(1);
   const [ricerca, setRicerca] = useState("");
   const [modale, setModale] = useState(null);
   const [espansoAperto, setEspansoAperto] = useState(false);
   const [infoRankingAperto, setInfoRankingAperto] = useState(false);
   const [confermaEliminaAperta, setConfermaEliminaAperta] = useState(false);
+  const [serviziAperti, setServiziAperti] = useState(false);
+
   // Richiesta 7: ordinamento alfabetico per nome animale, sia per la lista orizzontale
   // sia per il modale "Espandi" (entrambi derivano da questo stesso array coppie/coppieFiltrate).
   // Punto 4: i clienti "eliminati" (attivo:false) non compaiono più in questa lista operativa,
@@ -1634,7 +1738,11 @@ serviziTotali: (c.storicoServizi || 0) + recenti.length,
     <div>
       <div className="sticky top-0 z-20 pb-2 pt-3 sm:pt-6 md:pt-10 -mt-3 sm:-mt-6 md:-mt-10" style={{ backgroundColor: paper }}>
         <div className="mb-5 flex items-start justify-between flex-wrap gap-3">
-          <h1 className="ff-serif text-[24px] sm:text-[32px] leading-tight" style={{ color: ink }}>Clienti & Animali</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="ff-serif text-[24px] sm:text-[32px] leading-tight" style={{ color: ink }}>Clienti & Animali</h1>
+            <span className="ff-sans text-[11px] font-semibold px-2 py-1 rounded-full shrink-0" style={{ backgroundColor: paperDeep, color: muted }}>{clientiAttivi.length}</span>
+          </div>
+
           <button onClick={() => setModale({ modo: "nuovo" })} className="ff-sans text-xs font-semibold flex items-center gap-1 px-3.5 h-9 rounded-xl shrink-0 transition-all duration-200" style={{ backgroundColor: gold, color: "#2A1C05", boxShadow: shadowGoldGlow }}>
     <Plus size={13} /> Nuovo cliente
   </button>
@@ -1749,8 +1857,8 @@ serviziTotali: (c.storicoServizi || 0) + recenti.length,
               )}
               <div className="w-full h-1.5 rounded-full mb-2.5" style={{ backgroundColor: "#E0DBC9" }}><div className="h-1.5 rounded-full" style={{ width: `${ranking.punteggio}%`, backgroundColor: gold }} /></div>
               <div className="grid grid-cols-2 gap-2 ff-sans">
-<div><p className="text-base font-medium" style={{ color: ink }}>{statisticheCliente.serviziTotali}</p><p className="text-[10px]" style={{ color: faint }}>prenotazioni</p></div>
-<div><p className="text-base font-medium" style={{ color: ink }}>€{statisticheCliente.incassoTotale}</p><p className="text-[10px]" style={{ color: faint }}>incasso</p></div>
+<button type="button" onClick={() => setServiziAperti(true)} className="text-left"><p className="text-base font-medium underline decoration-dotted underline-offset-4" style={{ color: ink }}>{statisticheCliente.serviziTotali}</p><p className="text-[10px]" style={{ color: faint }}>prenotazioni</p></button>
+<button type="button" onClick={() => setServiziAperti(true)} className="text-left"><p className="text-base font-medium underline decoration-dotted underline-offset-4" style={{ color: ink }}>€{statisticheCliente.incassoTotale}</p><p className="text-[10px]" style={{ color: faint }}>incasso</p></button>
 </div>
             </div>
           )}
@@ -1786,8 +1894,13 @@ serviziTotali: (c.storicoServizi || 0) + recenti.length,
         </div>
       )}
 
+     {serviziAperti && c && (
+        <ModaleServiziCliente cliente={c} appuntamenti={appuntamenti} animali={animali} onClose={() => setServiziAperti(false)} />
+      )}
+
      {modale && (
-        <ModaleClienteAnimale animaleEsistente={modale.modo === "modifica" ? a : null} clienteEsistente={modale.modo === "modifica" ? c : null}
+        <ModaleClienteAnimale animaleEsistente={modale.modo === "modifica" ? a : null}
+clienteEsistente={modale.modo === "modifica" ? c : null}
           animaliTutti={animali} clientiTutti={clienti} onClose={() => setModale(null)} onSalva={handleSalvaModale} />
       )}
     </div>
@@ -1817,36 +1930,51 @@ function SelettorePeriodo({ meseVal, annoVal, onMese, onAnno }) {
 }
 
 function ModaleGiorno({ iso, appuntamenti, animali, clienti, onClose, onApriModifica }) {
-  const eventi = appuntamenti.filter((a) => a.dataRitiro === iso || a.dataRiconsegna === iso || (a.tipo === "Pensione" && a.dataRitiro <= iso && a.dataRiconsegna >= iso))
-    .sort((a, b) => a.oraRitiro.localeCompare(b.oraRitiro));
+  // Mostra SOLO gli incassi contabilizzati in questo giorno (gli stessi che compongono la barra),
+  // non i servizi del giorno (quelli sono in Agenda).
+  const voci = appuntamenti
+    .filter((a) => a.stato !== "annullato")
+    .flatMap((a) => movimentiIncasso(a).filter((m) => m.data === iso).map((m) => ({ a, m })))
+    .sort((x, y) => x.a.dataRitiro.localeCompare(y.a.dataRitiro) || x.a.oraRitiro.localeCompare(y.a.oraRitiro));
+  const totaleGiorno = arrotonda2(voci.reduce((s, { m }) => s + m.importo, 0));
   const d = fromISO(iso);
   const titolo = `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
       <div className="ff-sans w-full max-w-md rounded-[28px] p-5 sm:p-6 max-h-[85vh] overflow-y-auto modal-enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-2">
           <h3 className="ff-serif text-xl" style={{ color: ink }}>{titolo}</h3>
           <button onClick={onClose}><X size={18} color={faint} /></button>
         </div>
-        {eventi.length === 0 && <p className="ff-sans text-sm" style={{ color: faint }}>Nessun appuntamento in questa data.</p>}
+        {voci.length > 0 && (
+          <p className="ff-sans text-sm mb-4" style={{ color: muted }}>
+            {iso <= OGGI_ISO ? "Incassato" : "Previsto"}: <b style={{ color: ink }}>€{totaleGiorno}</b>
+          </p>
+        )}
+        {voci.length === 0 && <p className="ff-sans text-sm" style={{ color: faint }}>Nessun incasso in questa data.</p>}
         <div className="flex flex-col gap-2">
-          {eventi.map((a) => {
+          {voci.map(({ a, m }) => {
             const animale = animaleById(animali, a.animaleId);
             const cliente = clienteById(clienti, a.clienteId);
             if (!animale || !cliente) return null;
-            const annullato = a.stato === "annullato";
-            const lbl = etichetteServizio(a.tipo);
             const col = coloriServizio(a.tipo);
+            const competenza = a.tipo === "Pensione"
+              ? `dal ${fmtBreve(a.dataRitiro)} al ${fmtBreve(a.dataRiconsegna)}`
+              : `del ${fmtBreve(a.dataRitiro)}`;
+            const parziale = m.importo < a.tariffaTotale;
+            const nota = m.differito
+              ? `Saldo differito${parziale ? ` · su un totale di €${a.tariffaTotale}` : ""}`
+              : (parziale ? `Quota a fine servizio · su un totale di €${a.tariffaTotale}` : null);
             return (
-              <button key={a.id} onClick={() => onApriModifica(a)} className="w-full text-left rounded-xl px-3.5 py-3" style={{ backgroundColor: annullato ? "#EFEBDF" : col.bg, opacity: annullato ? 0.65 : 1 }}>
+              <button key={`${a.id}-${m.differito ? "d" : "s"}`} onClick={() => onApriModifica(a)} className="w-full text-left rounded-xl px-3.5 py-3" style={{ backgroundColor: col.bg }}>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium" style={{ color: ink, textDecoration: annullato ? "line-through" : "none" }}>{a.tipo} · {animale?.nome}</span>
-                  <span className="text-xs font-medium" style={{ color: muted }}>€{a.tariffaTotale}</span>
+                  <span className="text-sm font-medium" style={{ color: ink }}>{a.tipo} · {animale.nome}</span>
+                  <span className="text-xs font-semibold" style={{ color: ink }}>€{m.importo}</span>
                 </div>
-                <p className="text-xs" style={{ color: faint }}>{cliente?.nome} — {lbl.inizio} {a.oraRitiro} · {lbl.fine} {a.oraRiconsegna}</p>
-                {annullato && <Chip tone="coral">Annullato</Chip>}
+                <p className="text-xs" style={{ color: faint }}>{cliente.nome} — Periodo: {competenza}</p>
+
+                {nota && <p className="text-[11px] mt-0.5" style={{ color: muted }}>{nota}</p>}
               </button>
             );
           })}
@@ -1984,6 +2112,44 @@ setAnimaleSelId("");
   );
 }
 
+function ModaleDettaglioDaIncassare({ voce, animali, onClose, onApriModifica }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
+      <div className="ff-sans w-full max-w-md rounded-[28px] p-5 sm:p-6 max-h-[85vh] overflow-y-auto modal-enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="ff-serif text-xl" style={{ color: ink }}>{voce.cliente.nome}</h3>
+          <button onClick={onClose}><X size={18} color={faint} /></button>
+        </div>
+        <p className="ff-sans text-sm mb-4" style={{ color: muted }}>Totale ancora da incassare: <b style={{ color: coral }}>€{arrotonda2(voce.totale)}</b></p>
+        <div className="flex flex-col gap-2">
+          {voce.voci.map(({ appuntamento: a, quota }) => {
+            const animale = animaleById(animali, a.animaleId);
+            const parziale = quota < a.tariffaTotale;
+            const competenza = a.tipo === "Pensione"
+              ? `dal ${fmtBreve(a.dataRitiro)} al ${fmtBreve(a.dataRiconsegna)}`
+              : `del ${fmtBreve(a.dataRitiro)}`;
+            return (
+              <button key={a.id} onClick={() => onApriModifica(a)} className="w-full text-left rounded-xl px-3.5 py-3" style={{ backgroundColor: "#F2EFE6" }}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium" style={{ color: ink }}>{a.tipo} · {animale?.nome}</span>
+                  <span className="text-xs font-semibold" style={{ color: coral }}>€{arrotonda2(quota)}</span>
+                </div>
+                <p className="text-xs" style={{ color: faint }}>
+                  Periodo: {competenza}{parziale ? ` · quota differita su €${a.tariffaTotale}` : ""}
+
+                </p>
+                <p className="text-xs" style={{ color: faint }}>
+                  {a.dataPagamento ? `Pagamento previsto: ${fmtBreve(a.dataPagamento)}` : "Data di pagamento non specificata"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function VistaDashboard({ appuntamenti, clienti, animali, onApriModifica, tariffeDefault, onAggiungiTariffaDefault, onRimuoviTariffaDefault, onAggiornaTariffaDefault }) {
   const [periodo, setPeriodo] = useState("mese");
   const [ordina, setOrdina] = useState("incasso");
@@ -1991,29 +2157,49 @@ function VistaDashboard({ appuntamenti, clienti, animali, onApriModifica, tariff
   const [filtroAnno, setFiltroAnno] = useState(OGGI.getFullYear());
   const [giornoSelezionato, setGiornoSelezionato] = useState(null);
   const [impostazioniAperte, setImpostazioniAperte] = useState(false);
+  const [dettaglioDaIncassareAperto, setDettaglioDaIncassareAperto] = useState(null);
+
+  // "Ancora da incassare": per cliente, somma delle quote differite ancora aperte
+  // (flag disattivo + data vuota oppure oggi/futura).
+  const ancoraDaIncassare = useMemo(() => {
+    const perCliente = {};
+    appuntamenti.forEach((a) => {
+      const quota = quotaDaIncassare(a);
+      if (quota <= 0) return;
+      if (!perCliente[a.clienteId]) perCliente[a.clienteId] = { clienteId: a.clienteId, totale: 0, voci: [] };
+      perCliente[a.clienteId].totale += quota;
+      perCliente[a.clienteId].voci.push({ appuntamento: a, quota });
+    });
+    return Object.values(perCliente)
+      .map((v) => ({ ...v, cliente: clienteById(clienti, v.clienteId) }))
+      .filter((v) => v.cliente)
+      .sort((a, b) => b.totale - a.totale);
+  }, [appuntamenti, clienti]);
+
 
   // Richiesta 8: le statistiche continuano a basarsi su tutti gli appuntamenti (anche se annullati vengono
   // esclusi dai totali economici, come già previsto originariamente — restano nel DB e nelle analisi).
   const statistiche = useMemo(() => calcolaStatistichePeriodo(appuntamenti, periodo, filtroMese, filtroAnno), [appuntamenti, periodo, filtroMese, filtroAnno]);
 
-  const datiMese = useMemo(() => {
+ const datiMese = useMemo(() => {
     const giorniNelMese = new Date(filtroAnno, filtroMese + 1, 0).getDate();
+    const movimenti = movimentiDatati(appuntamenti);
     return Array.from({ length: giorniNelMese }, (_, i) => {
       const d = new Date(filtroAnno, filtroMese, i + 1);
       const iso = toISO(d);
-      const del = appuntamenti.filter((a) => a.dataRitiro === iso && a.stato !== "annullato");
-      const somma = del.reduce((s, a) => s + a.tariffaTotale, 0);
+      const somma = arrotonda2(movimenti.filter((m) => m.data === iso).reduce((s, m) => s + m.importo, 0));
       const passato = d <= OGGI;
       return { label: String(i + 1), incassato: passato ? somma : 0, previsto: passato ? 0 : somma, iso };
     });
   }, [appuntamenti, filtroMese, filtroAnno]);
 
   const datiAnno = useMemo(() => {
+    const movimenti = movimentiDatati(appuntamenti);
     return MESI_BREVI.map((label, m) => {
       const d1 = new Date(filtroAnno, m, 1), d2 = new Date(filtroAnno, m + 1, 0);
-      const del = appuntamenti.filter((a) => a.stato !== "annullato" && fromISO(a.dataRitiro) >= d1 && fromISO(a.dataRitiro) <= d2);
-      const incassato = del.filter((a) => fromISO(a.dataRitiro) <= OGGI).reduce((s, a) => s + a.tariffaTotale, 0);
-      const previsto = del.filter((a) => fromISO(a.dataRitiro) > OGGI).reduce((s, a) => s + a.tariffaTotale, 0);
+      const del = movimenti.filter((x) => fromISO(x.data) >= d1 && fromISO(x.data) <= d2);
+      const incassato = arrotonda2(del.filter((x) => fromISO(x.data) <= OGGI).reduce((s, x) => s + x.importo, 0));
+      const previsto = arrotonda2(del.filter((x) => fromISO(x.data) > OGGI).reduce((s, x) => s + x.importo, 0));
       return { label, incassato, previsto };
     });
   }, [appuntamenti, filtroAnno]);
@@ -2129,7 +2315,24 @@ function VistaDashboard({ appuntamenti, clienti, animali, onApriModifica, tariff
         </div>
       </div>
 
+      {ancoraDaIncassare.length > 0 && (
+        <div className="rounded-2xl p-4 sm:p-5 mb-6" style={{ backgroundColor: card }}>
+          <p className="ff-sans text-sm font-medium flex items-center gap-1.5 mb-3" style={{ color: ink }}>
+            <AlertTriangle size={14} color={coral} /> Ancora da incassare
+          </p>
+          <div className="flex flex-col gap-2.5 overflow-y-auto pr-1" style={{ maxHeight: 210 }}>
+            {ancoraDaIncassare.map((v) => (
+              <button key={v.clienteId} onClick={() => setDettaglioDaIncassareAperto(v)} className="w-full text-left flex items-center justify-between gap-2.5 rounded-lg px-2 py-1.5 transition-all duration-150 hover:brightness-95" style={{ backgroundColor: "#F2EFE6" }}>
+                <span className="ff-sans text-xs" style={{ color: ink }}>{v.cliente.nome}</span>
+                <span className="ff-sans text-xs font-semibold" style={{ color: coral }}>€{arrotonda2(v.totale)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <button onClick={() => setImpostazioniAperte(true)} className="w-full rounded-2xl p-4 flex items-center gap-3 text-left transition-all duration-200 hover:shadow-md hover:-translate-y-0.5" style={{ backgroundColor: card, boxShadow: shadowSm }}>
+
         <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}>
           <Settings size={16} color={gold} />
         </span>
@@ -2150,7 +2353,13 @@ function VistaDashboard({ appuntamenti, clienti, animali, onApriModifica, tariff
 onAggiungiRegola={onAggiungiTariffaDefault} onRimuoviRegola={onRimuoviTariffaDefault}
 onAggiornaRegola={onAggiornaTariffaDefault}
 onClose={() => setImpostazioniAperte(false)} />
-)}
+      )}
+
+      {dettaglioDaIncassareAperto && (
+        <ModaleDettaglioDaIncassare voce={dettaglioDaIncassareAperto} animali={animali}
+          onClose={() => setDettaglioDaIncassareAperto(null)}
+          onApriModifica={(a) => { setDettaglioDaIncassareAperto(null); onApriModifica(a); }} />
+      )}
     </div>
   );
 }
@@ -2418,6 +2627,10 @@ function ModaleAppuntamento({ esistente, dataDefault, clienti, animali, appuntam
   const [dataRiconsegna, setDataRiconsegna] = useState(esistente?.dataRiconsegna || dataDefault || dataOggiFresca);
   const [oraRiconsegna, setOraRiconsegna] = useState(esistente?.oraRiconsegna || addMinutesToTime(esistente?.oraRitiro || oraFrescaIniziale, 40));
   const [nota, setNota] = useState(esistente?.nota || "");
+  const [pagamentoAFineServizio, setPagamentoAFineServizio] = useState(esistente?.pagamentoAFineServizio ?? true);
+  const [dataPagamentoManuale, setDataPagamentoManuale] = useState(esistente?.dataPagamento || "");
+  const [importoDifferitoInput, setImportoDifferitoInput] = useState(esistente?.importoDifferito != null ? String(esistente.importoDifferito) : "");
+
 
   const [durataMinuti, setDurataMinuti] = useState(() => {
     if (esistente && esistente.tipo !== "Pensione") return diffMinutiTime(esistente.oraRitiro, esistente.oraRiconsegna) || 40;
@@ -2552,7 +2765,19 @@ const setFiltroPerSpecieQuickCreate = (specie, regolaOrNull) => setNuovoCliente(
     ? (selAnimaleId ? clienteById(clienti, animaleById(animali, selAnimaleId).clienteId).indirizzo : null)
     : clienteEsistente.indirizzo;
 
+  // Valori del pagamento (usati anche per l'anteprima nella UI)
+  const importoDiffNum = parseFloat(String(importoDifferitoInput).replace(",", "."));
+  const quotaDifferitaPrev = pagamentoAFineServizio ? 0 : (importoDiffNum > 0 ? Math.min(importoDiffNum, tariffaTotale) : tariffaTotale);
+  const quotaSubitoPrev = arrotonda2(tariffaTotale - quotaDifferitaPrev);
+
+  const campiPagamento = () => ({
+    pagamentoAFineServizio,
+    dataPagamento: pagamentoAFineServizio ? null : (dataPagamentoManuale || null),
+    importoDifferito: pagamentoAFineServizio ? null : (importoDiffNum > 0 ? Math.min(importoDiffNum, tariffaTotale) : null),
+  });
+
   const costruisciCandidato = () => {
+
     let clienteId = clienteEsistente?.id, animaleId = selAnimaleId;
     if (isNuovo) {
       if (creaNuovo && nuovoCliente.nomeCliente && nuovoCliente.nomeAnimale) { return null; }
@@ -2563,7 +2788,9 @@ const setFiltroPerSpecieQuickCreate = (specie, regolaOrNull) => setNuovoCliente(
     return {
       id: esistente?.id, clienteId, animaleId, tipo, dataRitiro, oraRitiro, dataRiconsegna, oraRiconsegna,
       tariffaGiorno, tariffaTotale, nota, conflitto: false,
+      ...campiPagamento(),
       stato: dateCambiate ? "rimandato" : (esistente?.stato === "annullato" ? "annullato" : "confermato"),
+
     };
   };
 
@@ -2579,7 +2806,7 @@ if (!nuovi) {
 alert("Errore durante la creazione del nuovo cliente. Apri la Console del browser (F12) per i dettagli.");
 return;
 }
-const candidato = { id: undefined, clienteId: nuovi.clienteId, animaleId: nuovi.animaleId, tipo, dataRitiro, oraRitiro, dataRiconsegna, oraRiconsegna, tariffaGiorno, tariffaTotale, nota, conflitto: false, stato: "confermato" };
+const candidato = { id: undefined, clienteId: nuovi.clienteId, animaleId: nuovi.animaleId, tipo, dataRitiro, oraRitiro, dataRiconsegna, oraRiconsegna, tariffaGiorno, tariffaTotale, nota, conflitto: false, stato: "confermato", ...campiPagamento() };
 const animaleFittizio = { id: nuovi.animaleId, clienteId: nuovi.clienteId, nome: nuovoCliente.nomeAnimale, specie: nuovoCliente.specieAnimale || "cane", sesso: "M", incompatibile: nuovoCliente.incompatSpecifiche || [] };
 const animaliPerConflitto = [...animali, animaleFittizio];
 const trovati = rilevaConflitti(candidato, appuntamenti, animaliPerConflitto);
@@ -2801,7 +3028,41 @@ setSalvando(false);
 
         </div>
 
+        <div className="rounded-lg p-3.5 mb-4" style={{ backgroundColor: "#F2EFE6" }}>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className="ff-sans text-xs font-medium" style={{ color: muted }}>Pagamento contabilizzato a fine servizio</span>
+            <input type="checkbox" checked={pagamentoAFineServizio} onChange={(e) => setPagamentoAFineServizio(e.target.checked)} className="w-5 h-5 shrink-0" style={{ accentColor: gold }} />
+          </label>
+
+          {!pagamentoAFineServizio && (
+            <div className="mt-3">
+              <Field label="Importo differito (€) — opzionale">
+                <input
+                  type="text" inputMode="decimal" className={inputStyle} style={inputBg}
+                  value={importoDifferitoInput}
+                  onChange={(e) => setImportoDifferitoInput(e.target.value.replace(/[^0-9.,]/g, ""))}
+                  placeholder="Vuoto = tutto l'importo in attesa"
+                />
+              </Field>
+
+              <Field label="Data prevista di pagamento — opzionale">
+                <DateField value={dataPagamentoManuale} onChange={setDataPagamentoManuale} />
+              </Field>
+              {dataPagamentoManuale && (
+                <button type="button" onClick={() => setDataPagamentoManuale("")} className="ff-sans text-[11px] block mb-2" style={{ color: faint }}>Rimuovi data (pagamento non ancora noto)</button>
+              )}
+
+              <p className="ff-sans text-[11px] leading-snug" style={{ color: muted }}>
+                {quotaSubitoPrev > 0
+                  ? <>€{quotaSubitoPrev} contabilizzati a fine servizio · <b>€{arrotonda2(quotaDifferitaPrev)}</b> in attesa{dataPagamentoManuale ? ` fino al ${fmtBreve(dataPagamentoManuale)}` : " (senza data)"}</>
+                  : <>Tutto l'importo (<b>€{arrotonda2(quotaDifferitaPrev)}</b>) in attesa{dataPagamentoManuale ? ` fino al ${fmtBreve(dataPagamentoManuale)}` : " (senza data)"}</>}
+              </p>
+            </div>
+          )}
+        </div>
+
         <Field label="Nota per questo servizio">
+
           <textarea className={inputStyle} style={{ ...inputBg, minHeight: 64, resize: "vertical" }} value={nota} onChange={(e) => setNota(e.target.value)} />
         </Field>
 
@@ -2859,11 +3120,17 @@ const appuntamentoToDb = (a) => ({
   cliente_id: a.clienteId, animale_id: a.animaleId, tipo: a.tipo,
   data_ritiro: a.dataRitiro, ora_ritiro: a.oraRitiro, data_riconsegna: a.dataRiconsegna, ora_riconsegna: a.oraRiconsegna,
   tariffa_giorno: a.tariffaGiorno, tariffa_totale: a.tariffaTotale, stato: a.stato, nota: a.nota, conflitto: a.conflitto,
+  pagamento_a_fine_servizio: a.pagamentoAFineServizio, data_pagamento: a.dataPagamento, importo_differito: a.importoDifferito,
+
 });
 const appuntamentoFromDb = (r) => ({
   id: r.id, clienteId: r.cliente_id, animaleId: r.animale_id, tipo: r.tipo,
   dataRitiro: r.data_ritiro, oraRitiro: r.ora_ritiro, dataRiconsegna: r.data_riconsegna, oraRiconsegna: r.ora_riconsegna,
   tariffaGiorno: r.tariffa_giorno, tariffaTotale: r.tariffa_totale, stato: r.stato, nota: r.nota, conflitto: r.conflitto,
+  pagamentoAFineServizio: r.pagamento_a_fine_servizio ?? true,
+  dataPagamento: r.data_pagamento || null,
+  importoDifferito: r.importo_differito != null ? Number(r.importo_differito) : null,
+
 });
 
 const tariffaDefaultToDb = (t) => ({
