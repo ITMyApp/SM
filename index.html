@@ -339,11 +339,10 @@ const pulisciDecimale = (v) => {
   return s;
 };
 
-// Giorno di "fine servizio": Pensione = RICONSEGNA; Passeggiata/Visita = giorno del servizio.
+// Giorno di "inizio servizio": per tutti i tipi (Pensione compresa) è il giorno di ritiro/inizio.
 function giornoContabileAppuntamento(a) {
-  return a.tipo === "Pensione" ? a.dataRiconsegna : a.dataRitiro;
+  return a.dataRitiro;
 }
-
 // Quota che slitta a dopo (o resta "in attesa").
 // - flag attivo (default)                -> 0
 // - flag disattivo, importo vuoto        -> tutto il totale
@@ -1995,7 +1994,7 @@ function ModaleGiorno({ iso, appuntamenti, animali, clienti, onClose, onApriModi
             const parziale = m.importo < a.tariffaTotale;
             const nota = m.differito
               ? `Saldo differito${parziale ? ` · su un totale di €${a.tariffaTotale}` : ""}`
-              : (parziale ? `Quota a fine servizio · su un totale di €${a.tariffaTotale}` : null);
+              : (parziale ? `Quota a inizio servizio · su un totale di €${a.tariffaTotale}` : null);
             return (
               <button key={`${a.id}-${m.differito ? "d" : "s"}`} onClick={() => onApriModifica(a)} className="w-full text-left rounded-xl px-3.5 py-3" style={{ backgroundColor: col.bg }}>
                 <div className="flex items-center justify-between mb-1">
@@ -2180,10 +2179,62 @@ function ModaleDettaglioDaIncassare({ voce, animali, onClose, onApriModifica }) 
   );
 }
 
+// Data in formato lungo: "27 Nov 2026"
+const fmtLunga = (iso) => { const d = fromISO(iso); return `${d.getDate()} ${MESI_BREVI[d.getMonth()]} ${d.getFullYear()}`; };
+
+// Campo data che mostra "27 Nov 2026". Il calendario nativo resta invisibile sopra il campo e si apre al tocco.
+function DataCampoLungo({ value, onChange, min }) {
+  return (
+    <div className="relative">
+      <div className={inputStyle + " flex items-center justify-between"} style={inputBg}>
+        <span style={{ color: value ? ink : faint }}>{value ? fmtLunga(value) : "Scegli una data"}</span>
+        <CalendarDays size={16} color={muted} />
+      </div>
+      <input
+        type="date"
+        value={value}
+        min={min}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => { try { if (e.target.showPicker) e.target.showPicker(); } catch (_) {} }}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+      />
+    </div>
+  );
+}
+
 // ---------- Popup: posticipa la data di pagamento ----------
-function ModalePosticipa({ quante, onClose, onConferma, inCorso }) {
-  const [data, setData] = useState("");
-  const valida = !!data && data >= OGGI_ISO;
+function ModalePosticipa({ quante, dateBase = [], onClose, onConferma, inCorso }) {
+  // Data differita di partenza: una per ogni quota (se manca, si usa oggi, come in handlePosticipaQuote).
+  const basi = [...new Set(dateBase.map((d) => d || OGGI_ISO))];
+  const baseUnica = basi.length === 1 ? basi[0] : null; // tutte le quote hanno la stessa data
+  const calcolaData = (g) => (baseUnica ? toISO(addDays(fromISO(baseUnica), g)) : "");
+
+  const [giorni, setGiorni] = useState(1);
+  const [data, setData] = useState(() => calcolaData(1));
+
+  // I giorni guidano la data: cambiando il contatore, il campo si compila da solo.
+  const cambiaGiorni = (g) => {
+    const n = Math.max(1, g);
+    setGiorni(n);
+    setData(calcolaData(n));
+  };
+
+  // La data scelta a mano aggiorna il contatore (se c'è una sola data di partenza).
+  const cambiaData = (d) => {
+    setData(d);
+    if (d && baseUnica) {
+      const diff = Math.round((fromISO(d) - fromISO(baseUnica)) / 86400000);
+      if (diff >= 1) setGiorni(diff);
+    }
+  };
+
+  const minData = baseUnica ? calcolaData(1) : OGGI_ISO;
+  const dataNonValida = !!data && data < minData;
+  const dataValida = !!data && !dataNonValida;
+  const puoConfermare = !inCorso && !dataNonValida;
+  const conferma = () => onConferma(dataValida ? { data } : { giorni });
+  const unita = giorni === 1 ? "giorno" : "giorni";
+
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
       <div className="ff-sans w-full max-w-sm rounded-[28px] p-5 sm:p-6 modal-enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
@@ -2191,16 +2242,31 @@ function ModalePosticipa({ quante, onClose, onConferma, inCorso }) {
           <h3 className="ff-serif text-xl" style={{ color: ink }}>Posticipa pagamento</h3>
           <button onClick={onClose}><X size={18} color={faint} /></button>
         </div>
-        <p className="ff-sans text-xs mb-4" style={{ color: muted }}>La nuova data sostituisce la data di pagamento di {quante} {quante === 1 ? "servizio" : "servizi"}. I giorni si contano da oggi.</p>
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <button disabled={inCorso} onClick={() => onConferma(toISO(addDays(OGGI, 3)))} className="ff-sans text-sm font-medium px-3 py-2.5 rounded-xl" style={{ backgroundColor: "#F2EFE6", color: ink, opacity: inCorso ? 0.6 : 1 }}>+3 giorni</button>
-          <button disabled={inCorso} onClick={() => onConferma(toISO(addDays(OGGI, 7)))} className="ff-sans text-sm font-medium px-3 py-2.5 rounded-xl" style={{ backgroundColor: "#F2EFE6", color: ink, opacity: inCorso ? 0.6 : 1 }}>+7 giorni</button>
-        </div>
-        <Field label="Oppure scegli una data">
-          <DateField value={data} onChange={setData} min={OGGI_ISO} />
+
+        <p className="ff-sans text-xs mb-4" style={{ color: muted }}>
+          {baseUnica
+            ? `La data si sposta di ${giorni} ${unita} rispetto alla data prevista di pagamento ${fmtLunga(baseUnica)}`
+            : dataValida
+              ? `La data di pagamento diventa ${fmtLunga(data)}`
+              : `La data si sposta di ${giorni} ${unita} rispetto alla data prevista di pagamento di ciascun servizio`}
+        </p>
+
+        <Field label="Posticipa di">
+          <GiorniSoggiornoEditor giorni={giorni} onChange={cambiaGiorni} />
         </Field>
-        {data && !valida && <p className="ff-sans text-[11px] mb-2" style={{ color: coral }}>La data non può essere nel passato.</p>}
-        <button disabled={!valida || inCorso} onClick={() => onConferma(data)} className="ff-sans text-sm font-semibold px-5 py-2.5 rounded-xl w-full" style={{ backgroundColor: gold, color: "#2A1C05", opacity: (!valida || inCorso) ? 0.5 : 1 }}>Conferma nuova data</button>
+
+        <Field label="Nuova data (facoltativa)">
+          <DataCampoLungo value={data} onChange={cambiaData} min={minData} />
+        </Field>
+        {dataNonValida && (
+          <p className="ff-sans text-[11px] mb-2" style={{ color: coral }}>
+            {baseUnica ? "La data deve essere successiva a quella prevista." : "La data non può essere nel passato."}
+          </p>
+        )}
+
+        <button disabled={!puoConfermare} onClick={conferma} className="ff-sans text-sm font-semibold px-5 py-2.5 rounded-xl w-full mt-1" style={{ backgroundColor: gold, color: "#2A1C05", opacity: puoConfermare ? 1 : 0.5 }}>
+          {baseUnica || !dataValida ? `Posticipa di ${giorni} ${unita}` : "Conferma nuova data"}
+        </button>
       </div>
     </div>
   );
@@ -2585,7 +2651,13 @@ onClose={() => setImpostazioniAperte(false)} />
       )}
 
       {posticipaAperto && (
-        <ModalePosticipa quante={selValidi.length} inCorso={inCorso} onClose={() => setPosticipaAperto(false)} onConferma={eseguiPosticipa} />
+        <ModalePosticipa
+          quante={selValidi.length}
+          dateBase={selValidi.map((id) => mappaVoci.get(id).appuntamento.dataPagamento)}
+          inCorso={inCorso}
+          onClose={() => setPosticipaAperto(false)}
+          onConferma={eseguiPosticipa}
+        />
       )}
 
       {quotaDaRiaprire && (
@@ -3272,7 +3344,7 @@ const v = pulisciDecimale(e.target.value);
 
         <div className="rounded-lg p-3.5 mb-4" style={{ backgroundColor: "#F2EFE6" }}>
           <label className="flex items-center justify-between gap-3 cursor-pointer">
-            <span className="ff-sans text-xs font-medium" style={{ color: muted }}>Pagamento contabilizzato a fine servizio</span>
+            <span className="ff-sans text-xs font-medium" style={{ color: muted }}>Pagamento contabilizzato a inizio servizio</span>
             <input type="checkbox" checked={pagamentoAFineServizio} onChange={(e) => setPagamentoAFineServizio(e.target.checked)} className="w-5 h-5 shrink-0" style={{ accentColor: gold }} />
           </label>
 
@@ -3300,7 +3372,7 @@ const v = pulisciDecimale(e.target.value);
 
               <p className="ff-sans text-[11px] leading-snug" style={{ color: muted }}>
                 {quotaSubitoPrev > 0
-                  ? <>€{quotaSubitoPrev} contabilizzati a fine servizio · <b>€{arrotonda2(quotaDifferitaPrev)}</b> in attesa{dataPagamentoManuale ? ` fino al ${fmtBreve(dataPagamentoManuale)}` : " (senza data)"}</>
+                  ? <>€{quotaSubitoPrev} contabilizzati a inizio servizio · <b>€{arrotonda2(quotaDifferitaPrev)}</b> in attesa{dataPagamentoManuale ? ` fino al ${fmtBreve(dataPagamentoManuale)}` : " (senza data)"}</>
                   : <>Tutto l'importo (<b>€{arrotonda2(quotaDifferitaPrev)}</b>) in attesa{dataPagamentoManuale ? ` fino al ${fmtBreve(dataPagamentoManuale)}` : " (senza data)"}</>}
               </p>
             </div>
@@ -3532,14 +3604,28 @@ const ricaricaAppuntamenti = async () => {
   };
 
   // "Posticipa": sovrascrive la data di pagamento differito.
-  const handlePosticipaQuote = async (ids, nuovaData) => {
-    const valide = appuntamenti.filter((a) => ids.includes(a.id) && quotaDaIncassare(a) > 0).map((a) => a.id);
+  const handlePosticipaQuote = async (ids, opzione) => {
+    const valide = appuntamenti.filter((a) => ids.includes(a.id) && quotaDaIncassare(a) > 0);
     if (valide.length === 0) { await ricaricaAppuntamenti(); return false; }
-    const { error } = await sb.from("appuntamenti").update({ data_pagamento: nuovaData }).in("id", valide);
+    let errore = false;
+    if (opzione.data) {
+      // Data scelta: stessa data per tutte le quote selezionate.
+      const { error } = await sb.from("appuntamenti").update({ data_pagamento: opzione.data }).in("id", valide.map((a) => a.id));
+      if (error) { console.error(error); errore = true; }
+    } else {
+      // Giorni: ogni quota si sposta dalla propria data di pagamento (oggi, se non ne ha una).
+      const risultati = await Promise.all(valide.map((a) => {
+        const base = a.dataPagamento || OGGI_ISO;
+        const nuova = toISO(addDays(fromISO(base), opzione.giorni));
+        return sb.from("appuntamenti").update({ data_pagamento: nuova }).eq("id", a.id);
+      }));
+      if (risultati.some((r) => r.error)) { console.error(risultati.find((r) => r.error).error); errore = true; }
+    }
     await ricaricaAppuntamenti();
-    if (error) { console.error(error); alert("Errore nel posticipo. Riprova."); return false; }
+    if (errore) { alert("Errore nel posticipo. Controlla la lista e riprova."); return false; }
     return true;
   };
+
 
   const handleRiapriQuota = async (id) => {
     const { error } = await sb.from("appuntamenti").update({ differito_incassato: false }).eq("id", id);
