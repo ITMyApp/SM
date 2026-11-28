@@ -2762,6 +2762,7 @@ const totIncassato = arrotonda2(dati.reduce((s, d) => s + d.incassato, 0));
         </div>
         <ChevronRight size={16} color={faint} />
       </button>
+<CardNotifiche />
 
       {giornoSelezionato && (
         <ModaleGiorno iso={giornoSelezionato} appuntamenti={appuntamenti} animali={animali} clienti={clienti}
@@ -3602,6 +3603,81 @@ const tariffaDefaultToDb = (t) => ({
 const tariffaDefaultFromDb = (r) => ({
   id: r.id, tipo: r.tipo, specie: r.specie, animaleId: r.animale_id, prezzo: r.prezzo,
 });
+// ---------- Notifiche push ----------
+const VAPID_PUBLIC = "BJKPNvaetxxYs_qDsZp3BRbamM8zQB0ZIDk3fsAPSyfQdiYkmoKo6V7GAhmeoIVvB7NYbm4cRlyt4m_9B7tZLHg";
+
+const urlB64ToUint8Array = (b64) => {
+  const riempi = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + riempi).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+};
+
+async function attivaNotifiche() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    throw new Error("Notifiche non disponibili qui. Aprila dall'icona sulla Home dell'iPhone.");
+  }
+  const permesso = await Notification.requestPermission();
+  if (permesso !== "granted") {
+    throw new Error("Permesso negato. Per cambiarlo: Impostazioni iPhone, Notifiche, Dog Sitter.");
+  }
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC),
+    });
+  }
+  const j = sub.toJSON();
+  const { error } = await sb.from("push_subscriptions").insert({
+    endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+  });
+  // 23505 = già registrato: va bene
+  if (error && error.code !== "23505") throw new Error("Salvataggio non riuscito: " + error.message);
+}
+
+function CardNotifiche() {
+  const supportato = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const [stato, setStato] = useState("verifica");
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    if (!supportato) { setStato("nonSupportato"); return; }
+    (async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        setStato(sub && Notification.permission === "granted" ? "attivo" : "spento");
+      } catch (e) { setStato("spento"); }
+    })();
+  }, []);
+
+  const attiva = async () => {
+    setStato("lavoro"); setMsg("");
+    try { await attivaNotifiche(); setStato("attivo"); }
+    catch (e) { setMsg(e.message); setStato("errore"); }
+  };
+
+  const sottotitolo =
+    stato === "attivo" ? "Attive: riceverai un avviso 30 minuti prima di ogni impegno" :
+    stato === "nonSupportato" ? "Non disponibili qui: apri l'app dall'icona sulla Home dell'iPhone" :
+    stato === "errore" ? msg :
+    stato === "lavoro" ? "Attivazione in corso…" :
+    "Avviso 30 minuti prima di ogni impegno";
+
+  return (
+    <button onClick={attiva} disabled={stato === "attivo" || stato === "lavoro" || stato === "nonSupportato"} className="w-full rounded-2xl p-4 mt-3 flex items-center gap-3 text-left" style={{ backgroundColor: card, boxShadow: shadowSm }}>
+      <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}>
+        <Clock size={16} color={stato === "attivo" ? sage : gold} />
+      </span>
+      <div className="flex-1">
+        <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{stato === "attivo" ? "Notifiche attive ✓" : "Attiva notifiche"}</p>
+        <p className="ff-sans text-xs mt-0.5" style={{ color: stato === "errore" ? coral : faint }}>{sottotitolo}</p>
+      </div>
+    </button>
+  );
+}
 
 // ---------- App ----------
 function App() {
