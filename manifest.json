@@ -1,0 +1,12 @@
+{
+  "name": "My App — Gestione Dog Sitter",
+  "short_name": "Dog Sitter",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2EEE4",
+  "theme_color": "#F2EEE4",
+  "icons": [
+    { "src": "icona.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
