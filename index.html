@@ -1340,6 +1340,58 @@ function ModaleServiziCliente({ cliente, appuntamenti, animali, onClose }) {
     </div>
   );
 }
+// ---------- Accesso del cliente all'app (codice d'invito) ----------
+const URL_APP_CLIENTE = "INDIRIZZO-DA-COMPLETARE"; // es. https://tuonome.github.io/nome-repo/prenota.html
+function CardAccessoApp({ cliente }) {
+  const [codice, setCodice] = useState(null);
+  const [lavoro, setLavoro] = useState(false);
+  const [errore, setErrore] = useState("");
+  const [copiato, setCopiato] = useState(false);
+  useEffect(() => { setCodice(null); setErrore(""); setCopiato(false); }, [cliente.id]);
+  const genera = async () => {
+    setLavoro(true); setErrore("");
+    const { data, error } = await sb.rpc("crea_invito", { p_cliente_id: cliente.id });
+    setLavoro(false);
+    if (error || !data) { console.error(error); setErrore("Non sono riuscito a creare il codice. Riprova."); return; }
+    setCodice(data.slice(0, 4) + "-" + data.slice(4));
+  };
+  const messaggio = codice
+    ? [
+        "Ciao " + cliente.nome.split(" ")[0] + "! Da oggi puoi prenotare passeggiate, visite e pensione direttamente dall'app.",
+        "",
+        "1) Apri questo link con Safari:",
+        URL_APP_CLIENTE,
+        "2) Tocca il tasto Condividi e poi «Aggiungi alla schermata Home»",
+        "3) Apri l'app dall'icona e scrivi questo codice: " + codice,
+        "",
+        "Il codice vale 7 giorni e si usa una volta sola.",
+      ].join("\n")
+    : "";
+  const condividi = async () => {
+    try { if (navigator.share) { await navigator.share({ text: messaggio }); return; } }
+    catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(messaggio); setCopiato(true); setTimeout(() => setCopiato(false), 2500); }
+    catch (e) { setErrore("Copia non riuscita: seleziona il testo e copialo a mano."); }
+  };
+  return (
+    <div className="rounded-xl p-3.5 mb-4" style={{ backgroundColor: "#F2EFE6" }}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <p className="ff-sans text-xs font-medium" style={{ color: muted }}>Accesso all'app: <b style={{ color: cliente.accessoApp ? sage : faint }}>{cliente.accessoApp ? "attivo ✓" : "non ancora attivato"}</b></p>
+        <button type="button" disabled={lavoro} onClick={genera} className="ff-sans text-xs font-semibold px-3 h-8 rounded-lg" style={{ backgroundColor: gold, color: "#2A1C05", opacity: lavoro ? 0.6 : 1 }}>
+          {lavoro ? "…" : cliente.accessoApp ? "Codice per nuovo telefono" : "Genera codice d'invito"}
+        </button>
+      </div>
+      {errore && <p className="ff-sans text-xs mt-2" style={{ color: coral }}>{errore}</p>}
+      {codice && (
+        <div className="mt-3">
+          <p className="ff-serif text-2xl text-center mb-2" style={{ color: ink, letterSpacing: "0.08em" }}>{codice}</p>
+          <p className="ff-sans text-xs rounded-lg px-2.5 py-2 mb-2" style={{ backgroundColor: "#FFFFFF", color: muted, whiteSpace: "pre-line" }}>{messaggio}</p>
+          <button type="button" onClick={condividi} className="ff-sans text-xs font-semibold px-3 h-8 rounded-lg w-full" style={{ backgroundColor: pine, color: paper }}>{copiato ? "Copiato ✓" : "Condividi / copia il messaggio"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ---------- Vista: Clienti & Animali ----------
 function VistaClienti({ appuntamenti, animali, clienti, onSalvaClienteAnimale, onEliminaCliente }) {
@@ -1445,6 +1497,7 @@ function VistaClienti({ appuntamenti, animali, clienti, onSalvaClienteAnimale, o
             {c.telefono && <p className="text-xs flex items-center gap-1 mt-0.5" style={{ color: faint }}><Phone size={11} /> {c.telefono}</p>}
             {c.indirizzo && <p className="text-xs flex items-center gap-1 mt-0.5" style={{ color: faint }}><MapPin size={11} /> {c.indirizzo}</p>}
           </div>
+<CardAccessoApp cliente={c} />
           <div className="flex flex-wrap gap-1.5 mb-4">
             {a.temperamento.map((t, i) => <Chip key={i} tone="sage">{t}</Chip>)}
             {a.allergie !== "nessuna nota" && <Chip tone="coral">allergia: {a.allergie}</Chip>}
@@ -2561,7 +2614,7 @@ function ModaleAppuntamento({ esistente, dataDefault, clienti, animali, appuntam
 const { createClient } = supabase;
 const sb = createClient("https://blkqjcwqslyqfgbbxzkw.supabase.co", "sb_publishable_suTun-BGxaR39dJyE_lTZA_ymIP-nra");
 const clienteToDb = (c) => ({ nome: c.nome, telefono: c.telefono, indirizzo: c.indirizzo, data_inizio: c.dataInizio, storico_servizi: c.storicoServizi, storico_incasso_totale: c.storicoIncassoTotale, attivo: c.attivo });
-const clienteFromDb = (r) => ({ id: r.id, nome: r.nome, telefono: r.telefono, indirizzo: r.indirizzo, dataInizio: r.data_inizio, storicoServizi: r.storico_servizi, storicoIncassoTotale: r.storico_incasso_totale, attivo: r.attivo });
+const clienteFromDb = (r) => ({ id: r.id, nome: r.nome, telefono: r.telefono, indirizzo: r.indirizzo, dataInizio: r.data_inizio, storicoServizi: r.storico_servizi, storicoIncassoTotale: r.storico_incasso_totale, attivo: r.attivo, accessoApp: !!r.user_id });
 const animaleToDb = (a) => ({
   cliente_id: a.clienteId, nome: a.nome, specie: a.specie, sesso: a.sesso, razza: a.razza,
   eta: a.eta, taglia: a.taglia, foto: a.foto, allergie: a.allergie, farmaci: a.farmaci,
