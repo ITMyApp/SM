@@ -194,10 +194,10 @@ const nearestFiveMinutes = (date) => {
 // ---------- OGGI dinamico: sempre la data reale di sistema ----------
 // Nessuna data è mai hardcoded: viene sempre ricalcolata a runtime.
 function oggiAdesso() { return new Date(); }
-const OGGI = oggiAdesso();
-const OGGI_ISO = toISO(OGGI);
+let OGGI = oggiAdesso();
+let OGGI_ISO = toISO(OGGI);
 const MONDAY_CURRENT = mondayOf(OGGI);
-const ORA_CORRENTE_STR = nearestFiveMinutes(new Date());
+let ORA_CORRENTE_STR = nearestFiveMinutes(new Date());
 
 // ---------- Icone ----------
 function IconBase({ size = 24, color = "currentColor", strokeWidth = 2, className = "", children, ...rest }) {
@@ -3739,13 +3739,38 @@ function AppCore() {
   }, []);
 // Se l'app resta aperta in background più giorni, "oggi" resta quello vecchio: al ritorno in primo piano
   // si ricarica da sola quando il giorno è cambiato.
+  // Orologio vivo: ogni 30 secondi aggiorna "adesso"; al rientro nell'app ricarica anche i dati.
+  const [, setBattito] = useState(0);
+  const modaleRef = useRef(null);
+  modaleRef.current = modale;
+  const ricaricaTutto = async () => {
+    const [rc, ra, rp, rt] = await Promise.all([
+      sb.from("clienti").select("*"), sb.from("animali").select("*"),
+      sb.from("appuntamenti").select("*"), sb.from("tariffe_default").select("*"),
+    ]);
+    if (rc.error || ra.error || rp.error || rt.error) return; // se fallisce, restano i dati che hai già
+    setClienti(rc.data.map(clienteFromDb));
+    setAnimali(ra.data.map(animaleFromDb));
+    setAppuntamenti(rp.data.map(appuntamentoFromDb));
+    setTariffeDefault(rt.data.map(tariffaDefaultFromDb));
+  };
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && toISO(new Date()) !== OGGI_ISO) window.location.reload();
+    const aggiornaOrologio = () => {
+      const n = new Date();
+      if (toISO(n) !== OGGI_ISO) {
+        // Il giorno è cambiato: ricarico la pagina, ma solo se non stai scrivendo in un popup.
+        if (!modaleRef.current) window.location.reload();
+        return;
+      }
+      const ora = nearestFiveMinutes(n);
+      if (ora !== ORA_CORRENTE_STR) { ORA_CORRENTE_STR = ora; OGGI = n; setBattito((x) => x + 1); }
     };
+    const i = setInterval(aggiornaOrologio, 30000);
+    const onVisible = () => { if (document.visibilityState === "visible") { aggiornaOrologio(); ricaricaTutto(); } };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
+
   const [agendaMese, setAgendaMese] = useState(OGGI.getMonth());
   const [agendaAnno, setAgendaAnno] = useState(OGGI.getFullYear());
   const [agendaWeek, setAgendaWeek] = useState(MONDAY_CURRENT);
