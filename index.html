@@ -3989,8 +3989,60 @@ onIncassaQuote={handleIncassaQuote} onPosticipaQuote={handlePosticipaQuote} onRi
     </div>
   );
 }
+// ---------- Accesso del gestore (email + password) ----------
+function SchermataAccesso() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errore, setErrore] = useState("");
+  const [invio, setInvio] = useState(false);
+  const entra = async (e) => {
+    e.preventDefault();
+    if (invio || !email.trim() || !password) return;
+    setInvio(true); setErrore("");
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      setErrore(String(error.message || "").toLowerCase().includes("invalid") ? "Email o password non corrette." : "Accesso non riuscito. Controlla la connessione e riprova.");
+      setInvio(false);
+    }
+  };
+  return (
+    <div className="ff-sans min-h-screen flex items-center justify-center p-5" style={{ backgroundColor: paper }}>
+      <form onSubmit={entra} className="w-full max-w-sm rounded-[28px] p-6 modal-enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+        <h1 className="ff-serif text-[26px] leading-tight mb-1" style={{ color: ink }}>My App</h1>
+        <p className="ff-sans text-sm mb-5" style={{ color: muted }}>Accedi per gestire la tua giornata.</p>
+        <Field label="Email">
+          <input type="email" name="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" className={inputStyle} style={inputBg} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Password">
+          <input type="password" name="password" autoComplete="current-password" className={inputStyle} style={inputBg} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {errore && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{errore}</p>}
+        <button type="submit" disabled={invio} className="ff-sans text-sm font-semibold px-5 py-2.5 rounded-xl w-full" style={{ backgroundColor: gold, color: "#2A1C05", boxShadow: shadowGoldGlow, opacity: invio ? 0.6 : 1 }}>
+          {invio ? "Accesso…" : "Entra"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Root() {
+  const [sessione, setSessione] = useState(undefined); // undefined = sto ancora controllando
+  useEffect(() => {
+    let vivo = true;
+    sb.auth.getSession().then(({ data }) => { if (vivo) setSessione(data.session || null); });
+    const { data: ascolto } = sb.auth.onAuthStateChange((_evento, s) => { if (vivo) setSessione(s || null); });
+    return () => { vivo = false; ascolto.subscription.unsubscribe(); };
+  }, []);
+  if (sessione === undefined) {
+    return (<div className="ff-sans min-h-screen flex items-center justify-center" style={{ backgroundColor: paper }}><p className="ff-sans text-sm" style={{ color: faint }}>Caricamento…</p></div>);
+  }
+  if (!sessione) return <SchermataAccesso />;
+  return <AppCore key={sessione.user.id} />;
+}
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<App />);
+root.render(<Root />);
+
 </script>
 </body>
 </html>
