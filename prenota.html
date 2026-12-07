@@ -501,6 +501,28 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
     const boxStyle = { ...inputBg, border: rosso ? `1.5px solid ${coral}` : inputBg.border, backgroundColor: rosso ? "#FBE9E2" : inputBg.backgroundColor, color: rosso ? coral : ink, transition: "color .12s, background-color .12s" };
 
     corpo = (<>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div>
+          <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Ora</span>
+          <div className="relative">
+            <select value={hh} onChange={(e) => { const h = e.target.value; if (!h) azzera(); else muovi(toMin(`${h}:${mm || "00"}`)); }} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
+              <option value="">--</option>
+              {ore.map((h) => <option key={h} value={h}>{h}</option>)}
+            </select>
+            <Chevron size={14} color={rosso ? coral : faint} style={{ position: "absolute", right: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
+          </div>
+        </div>
+        <div>
+          <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Minuti</span>
+          <div className="relative">
+            <select value={mm} disabled={!hh} onChange={(e) => muovi(toMin(`${hh}:${e.target.value}`))} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={{ ...boxStyle, opacity: hh ? 1 : 0.5 }}>
+              {!mm && <option value="">--</option>}
+              {minuti.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+            <Chevron size={14} color={rosso ? coral : faint} style={{ position: "absolute", right: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
+          </div>
+        </div>
+      </div>
       <div onPointerDown={giu} onPointerMove={mov} onPointerUp={su} onPointerCancel={su}
         style={{ touchAction: "none", cursor: "grab", userSelect: "none", WebkitUserSelect: "none", padding: `9px ${LARG_CURSORE / 2}px 5px` }}>
         <div ref={pista} className="relative rounded-md" style={{ height: 36, backgroundColor: COL_LIBERO }}>
@@ -530,28 +552,6 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ backgroundColor: "rgba(124,135,104,0.45)" }} />libero</span>
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: "repeating-linear-gradient(45deg, #CFC9B4, #CFC9B4 2px, #E8E2D2 2px, #E8E2D2 4px)" }} />occupato</span>
       </p>
-      <div className="grid grid-cols-2 gap-2.5">
-        <div>
-          <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Ora</span>
-          <div className="relative">
-            <select value={hh} onChange={(e) => { const h = e.target.value; if (!h) azzera(); else muovi(toMin(`${h}:${mm || "00"}`)); }} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
-              <option value="">--</option>
-              {ore.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
-            <Chevron size={14} color={rosso ? coral : faint} style={{ position: "absolute", right: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
-          </div>
-        </div>
-        <div>
-          <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Minuti</span>
-          <div className="relative">
-            <select value={mm} disabled={!hh} onChange={(e) => muovi(toMin(`${hh}:${e.target.value}`))} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={{ ...boxStyle, opacity: hh ? 1 : 0.5 }}>
-              {!mm && <option value="">--</option>}
-              {minuti.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-            <Chevron size={14} color={rosso ? coral : faint} style={{ position: "absolute", right: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
-          </div>
-        </div>
-      </div>
       {rosso && <p className="ff-sans text-[11px] mt-2" style={{ color: coral }}>{motivo}</p>}
       {valido && <p className="ff-sans text-[11px] mt-2" style={{ color: ink }}>{etichetta} alle <b>{tStr}</b></p>}
       {cur == null && <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>Trascina il cursore sulla striscia, oppure scegli l'ora.</p>}
@@ -1142,8 +1142,9 @@ function BarraCliente({ pagina, onPagina, badge, inCorso }) {
     </button>
   );
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="max-w-md mx-auto flex items-center" style={{ height: 64 }}>
+    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))"
+ }}>
+      <div className="max-w-md mx-auto flex items-center" style={{ height: 56 }}>
         {voce("home", HomeI, "Home", 0, inCorso && pagina !== "home")}
         {voce("richieste", ListI, "Richieste", badge, false)}
       </div>
