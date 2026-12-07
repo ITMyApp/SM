@@ -1353,7 +1353,7 @@ function CardAccessoApp({ cliente }) {
     const { data, error } = await sb.rpc("crea_invito", { p_cliente_id: cliente.id });
     setLavoro(false);
     if (error || !data) { console.error(error); setErrore("Non sono riuscito a creare il codice. Riprova."); return; }
-    setCodice(data.slice(0, 4) + "-" + data.slice(4));
+    setCodice(data);
   };
   const messaggio = codice
     ? [
