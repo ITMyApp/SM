@@ -1359,11 +1359,18 @@ function CardAccessoApp({ cliente }) {
     ? [
         "Ciao " + cliente.nome.split(" ")[0] + "! Da oggi puoi prenotare passeggiate, visite e pensione direttamente dall'app.",
         "",
-        "1) Apri questo link con Safari:",
+        "1) Apri questo link:",
         URL_APP_CLIENTE,
-        "2) Tocca il tasto Condividi e poi «Aggiungi alla schermata Home»",
-        "3) Apri l'app dall'icona e scrivi questo codice: " + codice,
+        "   • iPhone: aprilo con Safari",
+        "   • Android: aprilo con Chrome",
         "",
+        "2) Aggiungi l'app alla schermata Home:",
+        "   • iPhone: tocca il tasto Condividi, poi «Aggiungi alla schermata Home»",
+        "   • Android: tocca il menu ⋮ in alto a destra, poi «Installa app» (oppure «Aggiungi a schermata Home»)",
+        "",
+        "3) Apri l'app dall'icona sulla Home e scrivi questo codice: " + codice,
+        "",
+        "Poi tocca «Attiva notifiche» per sapere subito quando rispondo alle tue richieste.",
         "Il codice vale 7 giorni e si usa una volta sola.",
       ].join("\n")
     : "";
