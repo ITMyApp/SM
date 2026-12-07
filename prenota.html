@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Prenota</title>
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Prenota" />
+<link rel="apple-touch-icon" href="icona.png" />
+<script src="https://cdn.tailwindcss.com/3.4.3"></script>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" crossorigin></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body { padding-top: env(safe-area-inset-top); }
+  #root { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  * { scrollbar-width: none; -ms-overflow-style: none; -webkit-font-smoothing: antialiased; }
+  *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .ff-serif { font-family: 'Fraunces', serif; }
+  .ff-sans { font-family: 'IBM Plex Sans', sans-serif; }
+  p { white-space: pre-line; }
+  input, select, textarea { font-size: 16px !important; }
+  select { appearance: none; -webkit-appearance: none; }
+  button { transition: transform .15s cubic-bezier(0.34,1.56,0.64,1); -webkit-tap-highlight-color: transparent; }
+  button:active { transform: scale(0.97); }
+  button:disabled { cursor: default; }
+  button:disabled:active { transform: none; }
+  .press-down { transition: transform .1s cubic-bezier(0.4,0,0.2,1), box-shadow .1s cubic-bezier(0.4,0,0.2,1); }
+  .press-down:active:not(:disabled) { transform: scale(0.95); box-shadow: inset 0 2px 4px rgba(0,0,0,0.12) !important; }
+  @keyframes fadeInUp { from { opacity:0; transform: translateY(8px);} to {opacity:1; transform: translateY(0);} }
+  @keyframes slideDown { from { opacity:0; transform: translateY(-14px);} to {opacity:1; transform: translateY(0);} }
+  @keyframes pulsaOro {
+    0%, 100% { box-shadow: 0 0 0 0.5px rgba(35,40,31,0.05), 0 1px 2px rgba(35,40,31,0.05), 0 6px 16px rgba(35,40,31,0.08), 0 0 0 0 rgba(180,131,42,0); }
+    50%      { box-shadow: 0 0 0 0.5px rgba(35,40,31,0.05), 0 1px 2px rgba(35,40,31,0.05), 0 6px 16px rgba(35,40,31,0.08), 0 0 22px 3px rgba(180,131,42,0.55); }
+  }
+  @keyframes pulsaChip {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(180,131,42,0); }
+    50%      { opacity: .78; box-shadow: 0 0 12px 3px rgba(180,131,42,0.65); }
+  }
+  .enter { animation: fadeInUp .35s cubic-bezier(0.16,1,0.3,1) backwards; }
+  .pulsa-card { animation: pulsaOro 2.2s ease-in-out infinite; }
+  .pulsa-chip { animation: pulsaChip 1.6s ease-in-out infinite; }
+  .banner { animation: slideDown .35s cubic-bezier(0.16,1,0.3,1) both; }
+  @media (prefers-reduced-motion: reduce) { .pulsa-card, .pulsa-chip { animation: none; } }
+  textarea:focus, input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px rgba(180,131,42,0.18); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react,env">
+const { useState, useMemo, useEffect, useRef } = React;
+const { createClient } = supabase;
+
+// Sessione separata da quella del gestionale (stesso indirizzo, ma chiave diversa)
+const sb = createClient("https://blkqjcwqslyqfgbbxzkw.supabase.co", "sb_publishable_suTun-BGxaR39dJyE_lTZA_ymIP-nra", {
+  auth: { storageKey: "prenota-cliente-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+});
+
+// ================= Design tokens =================
+const ink = "#23281F", paper = "#F2EEE4", paperDeep = "#E8E2D2", pine = "#2C3B2E", pineDeep = "#1C2A1E";
+const gold = "#B4832A", goldSoft = "#E4C892", sage = "#7C8768", coral = "#BD5439", muted = "#6B7160", faint = "#8A8F7E", card = "#FBFAF5";
+const shadowXs = "0 0 0 0.5px rgba(35,40,31,0.05), 0 1px 2px rgba(35,40,31,0.06)";
+const shadowSm = "0 0 0 0.5px rgba(35,40,31,0.05), 0 1px 2px rgba(35,40,31,0.05), 0 6px 16px rgba(35,40,31,0.08)";
+const shadowMd = "0 0 0 0.5px rgba(35,40,31,0.06), 0 2px 4px rgba(35,40,31,0.06), 0 14px 30px rgba(35,40,31,0.13)";
+const shadowLg = "0 0 0 0.5px rgba(35,40,31,0.06), 0 4px 8px rgba(35,40,31,0.07), 0 28px 64px rgba(35,40,31,0.24)";
+const shadowGoldGlow = "0 10px 24px rgba(180,131,42,0.30), 0 2px 8px rgba(180,131,42,0.18)";
+const pensioneBg = "#D7E6EC", pensioneFg = "#2C5868", passeggiataBg = goldSoft, passeggiataFg = "#5C3F13", visitaBg = "#E8DCEA", visitaFg = "#5B3A63";
+const coloriServizio = (t) => t === "Pensione" ? { bg: pensioneBg, fg: pensioneFg } : t === "Visita domiciliare" ? { bg: visitaBg, fg: visitaFg } : { bg: passeggiataBg, fg: passeggiataFg };
+const inputStyle = "w-full ff-sans text-sm rounded-xl px-3.5 py-2.5 outline-none transition-all";
+const inputBg = { backgroundColor: "#F7F4EA", border: "1px solid #E4DFCE", color: ink, boxShadow: "inset 0 1px 2px rgba(35,40,31,0.03)" };
+const sfondoSticky = { backgroundColor: "rgba(242,238,228,0.94)", backdropFilter: "blur(14px) saturate(160%)", WebkitBackdropFilter: "blur(14px) saturate(160%)" };
+
+// Il nome del gestore arriva dal server (impostazioni); qui un valore di partenza
+let GESTORE = "Sara";
+// Ultimi minuti prima dell'inizio in cui il servizio non si può più modificare/annullare (il server controlla comunque)
+const MODIFICA_FINO_MIN = 5;
+
+// ================= Date & ora =================
+const MESI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+const MESI_BREVI = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
+const GIORNI_FULL = ["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
+const pad = (n) => String(n).padStart(2, "0");
+const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtGiornoLungo = (iso) => { const d = fromISO(iso); return `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()].toLowerCase()}`; };
+// Giorno e mese sempre per esteso; l'anno compare solo se non è quello corrente
+const fmtGiornoEsteso = (iso) => { const d = fromISO(iso); const y = d.getFullYear(); return `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()]}${y !== new Date().getFullYear() ? " " + y : ""}`; };
+const DT = (d, o) => new Date(`${d}T${o}`);
+const futura = (d, o) => DT(d, o) > new Date();
+const fmtEuro = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return "€" + (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")); };
+const fmtTs = (ts) => new Date(ts).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function useMinuto() {
+  const [, t] = useState(0);
+  useEffect(() => { const i = setInterval(() => t((x) => x + 1), 30000); return () => clearInterval(i); }, []);
+}
+// Testo "cliente": passeggiata/visita = solo l'orario di inizio. Pensione = "Da ... / A ..." su due righe.
+function quandoCl(r) {
+  if (r.tipo === "Pensione") {
+    const a = `Da ${fmtGiornoEsteso(r.dataRitiro)}${r.oraRitiro ? " · alle " + r.oraRitiro : ""}`;
+    const b = `A ${fmtGiornoEsteso(r.dataRiconsegna)}${r.oraRiconsegna ? " · alle " + r.oraRiconsegna : ""}`;
+    return `${a}\n${b}`;
+  }
+  return `${fmtGiornoEsteso(r.dataRitiro)} · alle ${r.oraRitiro}`;
+}
+const ultimoTs = (r) => (r.cronologia && r.cronologia.length ? r.cronologia[r.cronologia.length - 1].ts : r.creataIl || "");
+const eCompletata = (r) => r.stato === "confermata" && !futura(r.dataRitiro, r.oraRitiro);
+const modificabile = (r) => r.stato === "confermata" && (DT(r.dataRitiro, r.oraRitiro).getTime() - MODIFICA_FINO_MIN * 60000) > Date.now();
+
+// ================= Icone =================
+function Ico({ size = 20, color = "currentColor", sw = 2, children, style }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" style={style}>{children}</svg>;
+}
+const Check = (p) => <Ico {...p}><path d="M20 6 9 17l-5-5" /></Ico>;
+const XIcon = (p) => <Ico {...p}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></Ico>;
+const Plus = (p) => <Ico {...p}><path d="M5 12h14" /><path d="M12 5v14" /></Ico>;
+const Minus = (p) => <Ico {...p}><path d="M5 12h14" /></Ico>;
+const Fwd = (p) => <Ico {...p}><path d="m9 18 6-6-6-6" /></Ico>;
+const Paw = (p) => <Ico {...p}><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.52 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></Ico>;
+const Cal = (p) => <Ico {...p}><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></Ico>;
+const HomeI = (p) => <Ico {...p}><path d="M3 9.5 12 2l9 7.5" /><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10" /></Ico>;
+const ListI = (p) => <Ico {...p}><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></Ico>;
+const Warn = (p) => <Ico {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></Ico>;
+const Bell = (p) => <Ico {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></Ico>;
+const Chevron = (p) => <Ico {...p}><path d="m6 9 6 6 6-6" /></Ico>;
+
+// ================= Piccoli componenti =================
+const InBody = ({ children }) => ReactDOM.createPortal(children, document.body);
+const Chip = ({ children, bg, fg, className = "" }) => <span className={"ff-sans text-[11px] font-medium px-2.5 py-1 rounded-full inline-block shrink-0 " + className} style={{ backgroundColor: bg, color: fg }}>{children}</span>;
+const StatoChip = ({ stato, pulsa }) => {
+  const m = {
+    in_attesa: ["In attesa", goldSoft, "#5C3F13"], proposta: ["Proposta", "#FBEBC8", "#5C3F13"], confermata: ["Confermata", "#DDE5D2", pine],
+    rifiutata: ["Rifiutata", "#F0D2C6", coral], annullata: ["Annullata", paperDeep, muted], completata: ["Completata", paperDeep, muted],
+  }[stato] || ["—", paperDeep, muted];
+  return <Chip bg={m[1]} fg={m[2]} className={pulsa ? "pulsa-chip" : ""}>{m[0]}</Chip>;
+};
+const Avatar = ({ size = 36 }) => (
+  <div className="rounded-full flex items-center justify-center shrink-0" style={{ width: size, height: size, backgroundColor: paperDeep }}>
+    <Paw size={size * 0.5} color={pine} />
+  </div>
+);
+const Titolo = ({ children }) => <p className="ff-sans text-[10.5px] font-semibold uppercase mb-2" style={{ color: faint, letterSpacing: "0.04em" }}>{children}</p>;
+function Modale({ titolo, testo, conferma, onConferma, onClose, tono = coral, annulla = "Indietro" }) {
+  return (
+    <InBody>
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
+        <div className="ff-sans w-full max-w-sm rounded-[28px] p-5 sm:p-6 enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+          <div className="flex items-center gap-2.5 mb-3"><Warn size={20} color={tono} /><h3 className="ff-serif text-xl" style={{ color: ink }}>{titolo}</h3></div>
+          <p className="ff-sans text-sm mb-5" style={{ color: muted }}>{testo}</p>
+          <div className="flex items-center justify-between gap-3">
+            <button onClick={onClose} className="ff-sans text-sm px-4 py-2.5 rounded-xl" style={{ backgroundColor: "#F2EFE6", color: muted }}>{annulla}</button>
+            <button onClick={onConferma} className="ff-sans text-sm font-medium px-4 py-2.5 rounded-xl" style={{ backgroundColor: tono, color: "#fff" }}>{conferma}</button>
+          </div>
+        </div>
+      </div>
+    </InBody>
+  );
+}
+function Cronologia({ r }) {
+  return (
+    <div className="mt-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: "#F2EFE6" }}>
+      {r.cronologia.map((c, i) => {
+        const det = c.dettaglioCl != null ? c.dettaglioCl : "";
+        const chi = c.chi === "cliente" ? "Tu" : GESTORE;
+        return (
+          <div key={i} className="mb-1.5 last:mb-0">
+            <p className="ff-sans text-[11px]" style={{ color: faint }}>{fmtTs(c.ts)} · <b style={{ color: c.chi === "cliente" ? pine : gold }}>{chi}</b></p>
+            <p className="ff-sans text-xs" style={{ color: ink }}>{c.evento}{det ? ` — ${det}` : ""}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function Testata({ sopra, titolo, campanella, compatta }) {
+  return (
+    <div className={"flex items-start justify-between gap-3 " + (compatta ? "mb-2" : "mb-4")}>
+      <div>
+        {sopra && <p className="ff-sans text-sm" style={{ color: muted }}>{sopra}</p>}
+        <h1 className="ff-serif text-[28px] leading-tight" style={{ color: ink }}>{titolo}</h1>
+      </div>
+      {campanella}
+    </div>
+  );
+}
+function Campanella({ lista, onLette, onVai }) {
+  const [aperto, setAperto] = useState(false);
+  const [nuove, setNuove] = useState([]);
+  const nonLette = lista.filter((n) => !n.letta).length;
+  const apri = () => { setNuove(lista.filter((n) => !n.letta).map((n) => n.id)); setAperto(true); if (nonLette) onLette(); };
+  return (
+    <>
+      <button onClick={apri} className="relative w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: card, boxShadow: shadowSm }}>
+        <Bell size={18} color={ink} />
+        {nonLette > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full ff-sans text-[10px] font-semibold flex items-center justify-center px-1" style={{ backgroundColor: coral, color: "#fff" }}>{nonLette}</span>}
+      </button>
+      {aperto && (
+        <InBody>
+          <div className="fixed inset-0 z-[55]" style={{ backgroundColor: "rgba(20,24,17,0.35)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }} onClick={() => setAperto(false)}>
+            <div className="max-w-md mx-auto px-3" style={{ paddingTop: "calc(64px + env(safe-area-inset-top))" }}>
+              <div className="rounded-3xl p-3 enter max-h-[70vh] overflow-y-auto" style={{ backgroundColor: card, boxShadow: shadowLg }} onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between px-1.5 pt-1 pb-2.5">
+                  <p className="ff-serif text-lg" style={{ color: ink }}>Notifiche</p>
+                  <button onClick={() => setAperto(false)}><XIcon size={18} color={faint} /></button>
+                </div>
+                {lista.length === 0 && <p className="ff-sans text-sm px-1.5 pb-3" style={{ color: faint }}>Nessuna notifica.</p>}
+                <div className="flex flex-col gap-1.5">
+                  {lista.map((n) => {
+                    const evid = nuove.includes(n.id) || !n.letta;
+                    return (
+                      <button key={n.id} onClick={() => { setAperto(false); onVai(n); }} className="text-left rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ backgroundColor: evid ? "#FFF8E8" : "#F7F4EA", border: evid ? `1px solid ${goldSoft}` : "1px solid transparent" }}>
+                        <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: evid ? gold : paperDeep }}><Bell size={15} color={evid ? "#2A1C05" : pine} /></span>
+                        <div className="min-w-0 flex-1">
+                          <p className="ff-sans text-sm font-semibold" style={{ color: ink }}>{n.titolo}</p>
+                          <p className="ff-sans text-xs" style={{ color: muted }}>{n.corpo}</p>
+                          <p className="ff-sans text-[10px] mt-0.5" style={{ color: faint }}>{fmtTs(n.ts)}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </InBody>
+      )}
+    </>
+  );
+}
+
+// ================= Accesso con codice d'invito =================
+function Accesso() {
+  const [codice, setCodice] = useState("");
+  const [errore, setErrore] = useState("");
+  const [invio, setInvio] = useState(false);
+  const pulito = codice.replace("-", "");
+  const cambia = (v) => {
+    const p = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    setCodice(p.length > 4 ? p.slice(0, 4) + "-" + p.slice(4) : p);
+  };
+  const entra = async (e) => {
+    e.preventDefault();
+    if (invio || pulito.length !== 8) return;
+    setInvio(true); setErrore("");
+    try {
+      const { data, error } = await sb.functions.invoke("riscatta-invito", { body: { codice: pulito } });
+      if (error) {
+        let m = "Non riesco a contattare il server. Riprova.";
+        try { const j = await error.context.json(); if (j && j.errore) m = j.errore; } catch (_) {}
+        setErrore(m); setInvio(false); return;
+      }
+      if (!data || !data.email || !data.password) { setErrore("Risposta non valida. Riprova."); setInvio(false); return; }
+      const { error: e2 } = await sb.auth.signInWithPassword({ email: data.email, password: data.password });
+      if (e2) { setErrore("Accesso non riuscito. Chiedi un nuovo codice."); setInvio(false); }
+    } catch (err) {
+      setErrore("Errore di rete. Riprova."); setInvio(false);
+    }
+  };
+  return (
+    <div className="ff-sans min-h-full flex items-center justify-center p-5" style={{ backgroundColor: paper, minHeight: "100vh" }}>
+      <form onSubmit={entra} className="w-full max-w-sm rounded-[28px] p-6 enter" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+        <h1 className="ff-serif text-[26px] leading-tight mb-1" style={{ color: ink }}>Prenota</h1>
+        <p className="ff-sans text-sm mb-5" style={{ color: muted }}>Scrivi il codice d'invito che hai ricevuto. Serve solo la prima volta su questo telefono.</p>
+        <span className="ff-sans text-[10.5px] font-semibold block mb-1.5 uppercase" style={{ color: faint, letterSpacing: "0.04em" }}>Codice</span>
+        <input type="text" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX"
+          className={inputStyle + " text-center mb-3"} style={{ ...inputBg, letterSpacing: "0.18em", fontSize: 20 }} value={codice} onChange={(e) => cambia(e.target.value)} />
+        {errore && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{errore}</p>}
+        <button type="submit" disabled={invio || pulito.length !== 8} className="press-down ff-sans text-sm font-semibold px-5 h-12 rounded-2xl w-full"
+          style={{ backgroundColor: gold, color: "#2A1C05", boxShadow: shadowGoldGlow, opacity: invio || pulito.length !== 8 ? 0.5 : 1 }}>
+          {invio ? "Accesso…" : "Entra"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// ================= Home =================
+const GRANDEZZA_GIORNO = 23;
+const LARGHEZZA_DATA = 84;
+function CardAppuntamento({ a, nome, mostraAnimale }) {
+  const col = coloriServizio(a.tipo);
+  const isPens = a.tipo === "Pensione";
+  const d1 = fromISO(a.dataRitiro), d2 = fromISO(a.dataRiconsegna);
+  const multi = isPens && a.dataRitiro !== a.dataRiconsegna;
+  const mesiDiversi = multi && (d1.getMonth() !== d2.getMonth() || d1.getFullYear() !== d2.getFullYear());
+  const m1 = MESI_BREVI[d1.getMonth()].toUpperCase(), m2 = MESI_BREVI[d2.getMonth()].toUpperCase();
+  const mEsteso = MESI[d1.getMonth()].toUpperCase();
+  const giornoSett = GIORNI_FULL[(d1.getDay() + 6) % 7];
+  const num = { fontSize: GRANDEZZA_GIORNO, color: ink };
+  const meseStile = { color: col.fg, letterSpacing: "0.06em" };
+  const blocco = (etichetta, ora) => (
+    <div className={"rounded-lg px-2 py-1 flex items-center gap-2 " + (etichetta ? "justify-between" : "justify-center")} style={{ backgroundColor: "rgba(255,255,255,0.55)" }}>
+      {etichetta && <span className="ff-sans text-[10px]" style={{ color: col.fg }}>{etichetta}</span>}
+      <span className="ff-sans text-xs font-semibold" style={{ color: ink }}>{ora}</span>
+    </div>
+  );
+  return (
+    <div className="rounded-2xl px-3 py-2.5 flex items-center gap-2.5" style={{ backgroundColor: col.bg }}>
+      <div className="rounded-xl flex items-center justify-center shrink-0" style={{ width: LARGHEZZA_DATA, height: 54, backgroundColor: "rgba(255,255,255,0.6)" }}>
+        {multi ? (
+          <div style={{ display: "grid", gridTemplateColumns: "auto auto auto", columnGap: 4, alignItems: "center", justifyItems: "center" }}>
+            <span className="ff-serif leading-none" style={num}>{d1.getDate()}</span>
+            <span className="ff-serif leading-none" style={{ ...num, color: col.fg }}>-</span>
+            <span className="ff-serif leading-none" style={num}>{d2.getDate()}</span>
+            {mesiDiversi ? (<>
+              <span className="ff-sans text-[10px] font-semibold mt-1" style={meseStile}>{m1}</span>
+              <span />
+              <span className="ff-sans text-[10px] font-semibold mt-1" style={meseStile}>{m2}</span>
+            </>) : (
+              <span className="ff-sans text-[10px] font-semibold mt-1 whitespace-nowrap" style={{ ...meseStile, gridColumn: "1 / -1" }}>{mEsteso}</span>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center">
+            {!isPens && <span className="ff-sans text-[10px] font-semibold leading-none mb-[3px] whitespace-nowrap" style={{ color: col.fg }}>{giornoSett}</span>}
+            <span className="ff-serif leading-none" style={num}>{d1.getDate()}</span>
+            <span className={"ff-sans text-[10px] font-semibold whitespace-nowrap " + (isPens ? "mt-1" : "leading-none mt-[3px]")} style={meseStile}>{mEsteso}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-1 shrink-0" style={{ width: 112 }}>
+        {isPens ? <>{blocco("Consegna", a.oraRitiro)}{blocco("Ritiro", a.oraRiconsegna)}</> : blocco(null, a.oraRitiro)}
+      </div>
+      <div className="flex-1 min-w-0 text-center">
+        <p className="ff-sans text-sm font-medium leading-tight" style={{ color: ink }}>{a.tipo}</p>
+        {mostraAnimale && <p className="ff-sans text-xs mt-0.5" style={{ color: col.fg }}>{nome}</p>}
+      </div>
+    </div>
+  );
+}
+function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, campanella }) {
+  useMinuto();
+  const adesso = new Date();
+  const oggi = toISO(adesso);
+  const cliente = dati.cliente;
+  const mieiAnimali = dati.animali;
+  const nomeAn = (id) => (mieiAnimali.find((a) => a.id === id) || {}).nome;
+  const ancoraDaMostrare = (a) => a.tipo === "Pensione" ? DT(a.dataRiconsegna, a.oraRiconsegna) > adesso : DT(a.dataRitiro, a.oraRitiro) > adesso;
+  const prossimi = dati.appuntamenti.filter(ancoraDaMostrare).sort((x, y) => (x.dataRitiro + x.oraRitiro).localeCompare(y.dataRitiro + y.oraRitiro));
+  const nProposte = dati.richieste.filter((r) => r.stato === "proposta").length;
+  const nAttesa = dati.richieste.filter((r) => r.stato === "in_attesa").length;
+  const haRichieste = nProposte > 0 || nAttesa > 0;
+  return (
+    <div className="enter">
+      <div className="sticky top-0 z-30 -mx-4 px-4 pb-1" style={{ paddingTop: 6, ...sfondoSticky }}>
+        <Testata sopra={fmtGiornoLungo(oggi)} titolo={`Ciao, ${cliente.nome.split(" ")[0]}`} campanella={campanella} compatta />
+        <div className="flex gap-2 mb-3 flex-wrap">
+          {mieiAnimali.map((a) => <span key={a.id} className="ff-sans text-xs rounded-full pl-1 pr-3 py-1 flex items-center gap-2" style={{ backgroundColor: card, boxShadow: shadowXs, color: ink }}><Avatar size={24} />{a.nome}</span>)}
+        </div>
+        <button onClick={onNuova} disabled={!onNuova} className="w-full rounded-3xl p-5 text-left flex items-center gap-4" style={{ backgroundColor: pineDeep, boxShadow: shadowMd, opacity: onNuova ? 1 : 0.55, backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 42%)" }}>
+          <div className="flex-1">
+            <p className="ff-sans text-[11px] tracking-wide" style={{ color: goldSoft }}>PRENOTA</p>
+            <p className="ff-serif text-[22px] mt-0.5" style={{ color: paper }}>{onNuova ? "Scegli il giorno" : "Disponibile a breve"}</p>
+          </div>
+          <span className="w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: gold }}><Cal size={20} color="#2A1C05" /></span>
+        </button>
+        {haRichieste && (
+          <button onClick={onVaiRichieste} className={"w-full rounded-2xl px-4 py-3 mt-3 text-left flex items-center gap-3 " + (nProposte ? "pulsa-card" : "")} style={{ backgroundColor: nProposte ? "#FFF8E8" : card, border: nProposte ? `1.5px solid ${gold}` : "1.5px solid transparent", boxShadow: shadowXs }}>
+            <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: nProposte ? gold : paperDeep }}><ListI size={16} color={nProposte ? "#2A1C05" : pine} /></span>
+            <div className="flex-1">
+              <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{nProposte ? `${nProposte} ${nProposte === 1 ? "proposta" : "proposte"} da rivedere` : `${nAttesa} ${nAttesa === 1 ? "richiesta" : "richieste"} in attesa`}</p>
+              {nProposte > 0 && <p className="ff-sans text-xs" style={{ color: faint }}>{GESTORE} ti ha risposto</p>}
+            </div>
+            <Fwd size={16} color={faint} />
+          </button>
+        )}
+        <div className="mt-4"><Titolo>I tuoi prossimi appuntamenti</Titolo></div>
+      </div>
+      <div className="pt-1">
+        {prossimi.length === 0 ? <p className="ff-sans text-xs" style={{ color: faint }}>Nessun appuntamento in programma.</p> :
+          <div className="flex flex-col gap-2">
+            {prossimi.map((a) => <CardAppuntamento key={a.id} a={a} nome={nomeAn(a.animaleId)} mostraAnimale={mieiAnimali.length >= 2} />)}
+          </div>}
+        <button onClick={onEsci} className="ff-sans text-[11px] mt-8 block mx-auto underline" style={{ color: faint }}>Esci da questo telefono</button>
+      </div>
+    </div>
+  );
+}
+
+// ================= Richieste =================
+function RichiestaCliente({ dati, r, onAccetta, onChiediAnnulla }) {
+  const [aperto, setAperto] = useState(false);
+  const [err, setErr] = useState("");
+  const [lavoro, setLavoro] = useState(false);
+  const an = (dati.animali.find((a) => a.id === r.animaleId) || {}).nome;
+  const piuAnimali = dati.animali.length >= 2;
+  const titoloServizio = piuAnimali ? `${r.tipo} · ${an}` : r.tipo;
+  const proposta = r.stato === "proposta";
+  const completata = eCompletata(r);
+  const statoVis = completata ? "completata" : r.stato;
+  const modificabileConf = modificabile(r);
+  const ultimaCliente = [...r.cronologia].reverse().find((c) => c.chi === "cliente");
+  const accetta = async () => { setLavoro(true); setErr(""); const res = await onAccetta(r.id); setLavoro(false); if (!res.ok) setErr(res.errore); };
+  const modoAnnullaRichiesta = r.precedente ? "prenotazione" : "richiesta";
+  const prezzo = r.stato === "confermata" && r.prezzo != null ? r.prezzo : null;
+  const dataGrassetto = "ff-sans text-[15px] font-bold";
+  const dataSecondaria = "ff-sans text-[13px] font-bold";
+  return (
+    <div className="rounded-2xl p-3.5" style={{ backgroundColor: proposta ? "#FFF8E8" : card, boxShadow: shadowXs, border: proposta ? `1.5px solid ${gold}` : "1.5px solid transparent", opacity: (r.stato === "annullata" || completata) ? 0.6 : 1 }}>
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{titoloServizio}</p>
+        <StatoChip stato={statoVis} pulsa={proposta} />
+      </div>
+      {proposta ? (<>
+        <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>{GESTORE} propone</p>
+        <p className={dataGrassetto} style={{ color: ink }}>{quandoCl(r)}</p>
+        {r.messaggioGestore && <p className="ff-sans text-xs mt-2 rounded-lg px-2.5 py-2" style={{ backgroundColor: "rgba(228,200,146,0.3)", color: "#5C3F13" }}>“{r.messaggioGestore}”</p>}
+        {ultimaCliente && ultimaCliente.dettaglioCl && (<>
+          <p className="ff-sans text-[11px] mt-2.5" style={{ color: faint }}>Tu avevi chiesto:</p>
+          <p className={dataSecondaria} style={{ color: ink }}>{ultimaCliente.dettaglioCl}</p>
+        </>)}
+        {r.precedente && (<>
+          <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>Prenotazione attuale:</p>
+          <p className={dataSecondaria} style={{ color: ink }}>{quandoCl(r.precedente)}</p>
+        </>)}
+        {err && <p className="ff-sans text-xs mt-2" style={{ color: coral }}>{err}</p>}
+        <div className="flex gap-2 mt-3">
+          <button disabled={lavoro} onClick={accetta} className="ff-sans text-sm font-semibold h-11 rounded-xl flex-1" style={{ backgroundColor: gold, color: "#2A1C05", boxShadow: shadowGoldGlow, opacity: lavoro ? 0.6 : 1 }}>{lavoro ? "…" : "Accetta"}</button>
+        </div>
+        <div className="flex items-center gap-4 mt-2.5 flex-wrap">
+          {r.precedente && <button onClick={() => onChiediAnnulla(r, "modifica")} className="ff-sans text-xs" style={{ color: coral }}>Annulla modifica</button>}
+          <button onClick={() => onChiediAnnulla(r, modoAnnullaRichiesta)} className="ff-sans text-xs" style={{ color: coral }}>Annulla richiesta</button>
+        </div>
+      </>) : (<>
+        <p className={dataGrassetto + " mt-0.5"} style={{ color: ink }}>{quandoCl(r)}</p>
+        {r.stato === "in_attesa" && r.precedente && (<>
+          <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>Prenotazione attuale:</p>
+          <p className={dataSecondaria} style={{ color: ink }}>{quandoCl(r.precedente)}</p>
+        </>)}
+        {(r.stato === "rifiutata" || r.stato === "annullata") && r.motivoRifiuto && <p className="ff-sans text-xs mt-2 rounded-lg px-2.5 py-2" style={{ backgroundColor: "#F0D2C6", color: coral }}>{r.motivoRifiuto}</p>}
+        {r.stato === "in_attesa" && (
+          <div className="flex items-center gap-4 mt-2.5 flex-wrap">
+            {r.precedente && <button onClick={() => onChiediAnnulla(r, "modifica")} className="ff-sans text-xs" style={{ color: coral }}>Annulla modifica</button>}
+            <button onClick={() => onChiediAnnulla(r, modoAnnullaRichiesta)} className="ff-sans text-xs" style={{ color: coral }}>Annulla richiesta</button>
+          </div>
+        )}
+        {modificabileConf && (
+          <div className="flex items-center gap-4 mt-2.5 flex-wrap">
+            <button onClick={() => onChiediAnnulla(r, "prenotazione")} className="ff-sans text-xs" style={{ color: coral }}>Annulla prenotazione</button>
+          </div>
+        )}
+      </>)}
+      <div className="flex items-end justify-between gap-3 mt-2.5">
+        <button onClick={() => setAperto(!aperto)} className="ff-sans text-[11px] flex items-center gap-1" style={{ color: faint }}>
+          <Chevron size={12} style={{ transform: aperto ? "rotate(180deg)" : "none" }} /> {aperto ? "Nascondi scambio" : "Vedi scambio"}
+        </button>
+        {prezzo != null && <span className="ff-sans text-[13px] font-medium shrink-0" style={{ color: "#B3B6A8" }}>{fmtEuro(prezzo)}</span>}
+      </div>
+      {aperto && <Cronologia r={r} />}
+    </div>
+  );
+}
+function RichiesteCliente({ dati, api, campanella }) {
+  useMinuto();
+  const [daAnnullare, setDaAnnullare] = useState(null);
+  const [completateChiuse, setCompletateChiuse] = useState(true);
+  const [errore, setErrore] = useState("");
+  const mie = dati.richieste;
+  const ordina = (l) => [...l].sort((x, y) => ultimoTs(y).localeCompare(ultimoTs(x)));
+  const confermate = mie.filter((r) => r.stato === "confermata" && !eCompletata(r));
+  const completate = mie.filter((r) => r.stato === "rifiutata" || r.stato === "annullata" || eCompletata(r));
+  const gruppi = [
+    ["Proposte da rivedere", ordina(mie.filter((r) => r.stato === "proposta")), false],
+    ["In attesa", ordina(mie.filter((r) => r.stato === "in_attesa")), false],
+    ["Confermate", ordina(confermate), false],
+    ["Completate", ordina(completate), true],
+  ].filter(([, l]) => l.length > 0);
+  const cfg = daAnnullare ? (() => {
+    const x = daAnnullare.r, modo = daAnnullare.modo;
+    if (modo === "modifica") return { titolo: "Annullare la modifica?", testo: `Resta valida la prenotazione attuale:\n${quandoCl(x.precedente)}`, conferma: "Sì, annulla la modifica", annulla: "No, mantienila", esegui: () => api.annullaRichiesta(x.id) };
+    if (modo === "prenotazione" && x.precedente) return { titolo: "Annullare la richiesta?", testo: `Verrà annullata anche la prenotazione confermata:\n${quandoCl(x.precedente)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla tutto", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
+    if (modo === "prenotazione") return { titolo: "Annullare la prenotazione?", testo: `${x.tipo}\n${quandoCl(x)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla la prenotazione", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
+    return { titolo: "Annullare la richiesta?", testo: `${x.tipo}\n${quandoCl(x)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla", annulla: "No, tienila", esegui: () => api.annullaRichiesta(x.id) };
+  })() : null;
+  const esegui = async () => {
+    const c = cfg; setDaAnnullare(null); setErrore("");
+    const res = await c.esegui();
+    if (!res.ok) setErrore(res.errore);
+  };
+  return (
+    <div className="enter">
+      <div className="sticky top-0 z-30 -mx-4 px-4 pb-1" style={{ paddingTop: 6, ...sfondoSticky }}>
+        <Testata titolo="Le mie richieste" campanella={campanella} compatta />
+      </div>
+      <div className="pt-2">
+        {errore && <div className="rounded-xl px-3.5 py-2.5 mb-4 ff-sans text-xs flex items-start gap-2" style={{ backgroundColor: "#F0D2C6", color: coral }}><Warn size={14} className="shrink-0" />{errore}</div>}
+        {gruppi.length === 0 && <p className="ff-sans text-sm" style={{ color: faint }}>Non hai ancora inviato richieste.</p>}
+        {gruppi.map(([titolo, lista, comprimibile]) => (
+          <div key={titolo} className="mb-6">
+            {comprimibile ? (
+              <div className="flex items-center justify-between mb-2">
+                <p className="ff-sans text-[10.5px] font-semibold uppercase" style={{ color: faint, letterSpacing: "0.04em" }}>{titolo} ({lista.length})</p>
+                <button onClick={() => setCompletateChiuse(!completateChiuse)} title={completateChiuse ? "Mostra l'elenco" : "Nascondi l'elenco"} className="w-6 h-6 rounded-md flex items-center justify-center" style={{ backgroundColor: paperDeep }}>
+                  {completateChiuse ? <Plus size={14} color={muted} /> : <Minus size={14} color={muted} />}
+                </button>
+              </div>
+            ) : <Titolo>{titolo} ({lista.length})</Titolo>}
+            {!(comprimibile && completateChiuse) && (
+              <div className="flex flex-col gap-2.5">
+                {lista.map((r) => <RichiestaCliente key={r.id + "-" + r.stato + "-" + r.cronologia.length} dati={dati} r={r} onAccetta={api.accettaProposta} onChiediAnnulla={(rr, modo) => setDaAnnullare({ r: rr, modo })} />)}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {cfg && <Modale titolo={cfg.titolo} testo={cfg.testo} conferma={cfg.conferma} annulla={cfg.annulla} onClose={() => setDaAnnullare(null)} onConferma={esegui} />}
+    </div>
+  );
+}
+
+// ================= Barra in basso =================
+function BarraCliente({ pagina, onPagina, badge }) {
+  const voce = (k, I, l, b) => (
+    <button key={k} onClick={() => onPagina(k)} aria-label={l} className="flex-1 h-full flex items-center justify-center relative">
+      <div className="relative">
+        <span className="rounded-full flex items-center justify-center" style={{ width: 44, height: 44, backgroundColor: pagina === k ? pine : "transparent", boxShadow: pagina === k ? shadowMd : "none" }}><I size={20} color={pagina === k ? paper : "#4B5142"} /></span>
+        {b > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full ff-sans text-[10px] font-semibold flex items-center justify-center px-1" style={{ backgroundColor: coral, color: "#fff" }}>{b}</span>}
+      </div>
+    </button>
+  );
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="max-w-md mx-auto flex items-center" style={{ height: 64 }}>
+        {voce("home", HomeI, "Home", 0)}
+        {voce("richieste", ListI, "Richieste", badge)}
+      </div>
+    </div>
+  );
+}
+
+// ================= App =================
+function App() {
+  const [dati, setDati] = useState(null);
+  const [errCarica, setErrCarica] = useState("");
+  const [pagina, setPagina] = useState("home");
+  const [toast, setToast] = useState(null);
+  const [confermaEsci, setConfermaEsci] = useState(false);
+  const viste = useRef(null);
+
+  const carica = async () => {
+    const { data, error } = await sb.rpc("cliente_dati");
+    if (error) {
+      if (/non autorizzato/i.test(error.message || "")) { await sb.auth.signOut(); return; }
+      setErrCarica(error.message || "Errore di caricamento"); return;
+    }
+    GESTORE = data.gestore || "Sara";
+    setErrCarica("");
+    // avviso a comparsa per le notifiche arrivate mentre l'app è aperta
+    const ids = new Set(data.notifiche.map((n) => n.id));
+    if (viste.current) {
+      const nuove = data.notifiche.filter((n) => !viste.current.has(n.id) && !n.letta);
+      if (nuove.length) { setToast(nuove[0]); setTimeout(() => setToast((t) => (t && t.id === nuove[0].id ? null : t)), 6000); }
+    }
+    viste.current = ids;
+    setDati(data);
+  };
+  useEffect(() => { carica(); }, []);
+  useEffect(() => {
+    const canale = sb.channel("notifiche-cliente")
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifiche" }, () => carica())
+      .subscribe();
+    const onVisible = () => { if (document.visibilityState === "visible") carica(); };
+    document.addEventListener("visibilitychange", onVisible);
+    const i = setInterval(() => { if (document.visibilityState === "visible") carica(); }, 45000);
+    return () => { sb.removeChannel(canale); document.removeEventListener("visibilitychange", onVisible); clearInterval(i); };
+  }, []);
+
+  const segnaLette = async () => {
+    setDati((d) => d ? { ...d, notifiche: d.notifiche.map((n) => ({ ...n, letta: true })) } : d);
+    await sb.rpc("cliente_segna_lette");
+  };
+  const nonLette = dati ? dati.notifiche.filter((n) => !n.letta).length : 0;
+  useEffect(() => { if (pagina === "richieste" && nonLette > 0) segnaLette(); }, [pagina, nonLette]);
+
+  const chiama = async (nome, args) => {
+    const { error } = await sb.rpc(nome, args);
+    await carica();
+    if (error) return { ok: false, errore: error.message || "Operazione non riuscita. Riprova." };
+    return { ok: true };
+  };
+  const api = {
+    accettaProposta: (id) => chiama("accetta_proposta", { p_id: id }),
+    annullaRichiesta: (id) => chiama("annulla_richiesta", { p_id: id }),
+    annullaPrenotazione: (id) => chiama("annulla_prenotazione", { p_id: id }),
+  };
+
+  if (!dati) {
+    return (
+      <div className="ff-sans flex items-center justify-center p-6 text-center" style={{ backgroundColor: paper, minHeight: "100vh" }}>
+        {errCarica ? (
+          <div>
+            <p className="ff-sans text-sm mb-3" style={{ color: coral }}>Non riesco a caricare i tuoi dati. Controlla la connessione.</p>
+            <button onClick={carica} className="ff-sans text-sm font-semibold px-5 py-2.5 rounded-xl" style={{ backgroundColor: gold, color: "#2A1C05" }}>Riprova</button>
+          </div>
+        ) : <p className="ff-sans text-sm" style={{ color: faint }}>Caricamento…</p>}
+      </div>
+    );
+  }
+
+  const nProposte = dati.richieste.filter((r) => r.stato === "proposta").length;
+  const camp = <Campanella lista={dati.notifiche} onLette={segnaLette} onVai={() => setPagina("richieste")} />;
+  return (
+    <div className="ff-sans" style={{ backgroundColor: paper, minHeight: "100%" }}>
+      {toast && (
+        <div className="fixed left-0 right-0 z-50 px-3 pointer-events-none" style={{ top: "calc(10px + env(safe-area-inset-top))" }}>
+          <button onClick={() => { setToast(null); setPagina("richieste"); }} className="banner pointer-events-auto text-left max-w-md mx-auto w-full rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ backgroundColor: "rgba(35,40,31,0.92)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", boxShadow: "0 12px 32px rgba(0,0,0,0.25)" }}>
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: gold }}><Bell size={16} color="#2A1C05" /></span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold" style={{ color: paper }}>{toast.titolo}</p>
+              <p className="text-xs" style={{ color: "#C9CFBB" }}>{toast.corpo}</p>
+            </div>
+          </button>
+        </div>
+      )}
+      <div className="max-w-md mx-auto px-4 pt-3" style={{ paddingBottom: 100 }}>
+        {pagina === "home"
+          ? <HomeCliente dati={dati} onNuova={null} onVaiRichieste={() => setPagina("richieste")} onEsci={() => setConfermaEsci(true)} campanella={camp} />
+          : <RichiesteCliente dati={dati} api={api} campanella={camp} />}
+      </div>
+      <BarraCliente pagina={pagina} onPagina={setPagina} badge={nProposte} />
+      {confermaEsci && (
+        <Modale titolo="Uscire da questo telefono?" tono={coral}
+          testo={`Per rientrare servirà un nuovo codice d'invito da ${GESTORE}.`}
+          conferma="Sì, esci" annulla="No, resta" onClose={() => setConfermaEsci(false)}
+          onConferma={async () => { setConfermaEsci(false); await sb.auth.signOut(); }} />
+      )}
+    </div>
+  );
+}
+
+function Root() {
+  const [sessione, setSessione] = useState(undefined);
+  useEffect(() => {
+    let vivo = true;
+    sb.auth.getSession().then(({ data }) => { if (vivo) setSessione(data.session || null); }).catch(() => { if (vivo) setSessione(null); });
+    const { data: ascolto } = sb.auth.onAuthStateChange((_ev, s) => { if (vivo) setSessione(s || null); });
+    return () => { vivo = false; ascolto.subscription.unsubscribe(); };
+  }, []);
+  if (sessione === undefined) {
+    return <div className="ff-sans flex items-center justify-center" style={{ backgroundColor: paper, minHeight: "100vh" }}><p className="ff-sans text-sm" style={{ color: faint }}>Caricamento…</p></div>;
+  }
+  if (!sessione) return <Accesso />;
+  return <App key={sessione.user.id} />;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<Root />);
+</script>
+</body>
+</html>
