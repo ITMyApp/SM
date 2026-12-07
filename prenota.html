@@ -281,11 +281,8 @@ function Accesso() {
   const [codice, setCodice] = useState("");
   const [errore, setErrore] = useState("");
   const [invio, setInvio] = useState(false);
-  const pulito = codice.replace("-", "");
-  const cambia = (v) => {
-    const p = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-    setCodice(p.length > 4 ? p.slice(0, 4) + "-" + p.slice(4) : p);
-  };
+  const pulito = codice;
+  const cambia = (v) => setCodice(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
   const entra = async (e) => {
     e.preventDefault();
     if (invio || pulito.length !== 8) return;
@@ -310,7 +307,7 @@ function Accesso() {
         <h1 className="ff-serif text-[26px] leading-tight mb-1" style={{ color: ink }}>Prenota</h1>
         <p className="ff-sans text-sm mb-5" style={{ color: muted }}>Scrivi il codice d'invito che hai ricevuto. Serve solo la prima volta su questo telefono.</p>
         <span className="ff-sans text-[10.5px] font-semibold block mb-1.5 uppercase" style={{ color: faint, letterSpacing: "0.04em" }}>Codice</span>
-        <input type="text" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX"
+        <input type="text" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="Scrivi il codice"
           className={inputStyle + " text-center mb-3"} style={{ ...inputBg, letterSpacing: "0.18em", fontSize: 20 }} value={codice} onChange={(e) => cambia(e.target.value)} />
         {errore && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{errore}</p>}
         <button type="submit" disabled={invio || pulito.length !== 8} className="press-down ff-sans text-sm font-semibold px-5 h-12 rounded-2xl w-full"
@@ -805,7 +802,7 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
           {!isPens && cliente.indirizzo && <p className="ff-sans text-xs mt-2.5 flex items-center gap-1" style={{ color: faint }}><Pin size={12} />{cliente.indirizzo}</p>}
         </div>
         <Titolo>Vuoi aggiungere una nota? (facoltativo)</Titolo>
-        <textarea value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Es. citofono guasto, bussare forte…" className="ff-sans w-full rounded-2xl px-3.5 py-3 mb-5 text-sm" style={{ ...inputBg, minHeight: 80, resize: "vertical" }} />
+        <textarea value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Es. citofono guasto" className="ff-sans w-full rounded-2xl px-3.5 py-3 mb-5 text-sm" style={{ ...inputBg, minHeight: 80, resize: "vertical" }} />
         {errore && <div className="rounded-xl px-3.5 py-2.5 mb-4 ff-sans text-xs flex items-start gap-2" style={{ backgroundColor: "#F0D2C6", color: coral }}><Warn size={14} className="shrink-0" />{errore}</div>}
         <BtnOro disabled={invio} onClick={invia}>{invio ? "Invio in corso…" : controproposta ? "Invia la mia proposta" : daConfermata ? "Invia la modifica" : modifica ? "Salva modifiche" : "Invia richiesta"}</BtnOro>
         <p className="ff-sans text-[11px] text-center mt-3" style={{ color: faint }}>{daConfermata ? `${GESTORE} dovrà approvare la modifica: fino ad allora resta valida la prenotazione attuale.` : "Riceverai una risposta: la richiesta non è ancora confermata."}</p>
