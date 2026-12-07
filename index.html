@@ -385,7 +385,7 @@ function finestreLogistica(app) {
   return [{ tipo: "range", s: ritiroDT, e: riconsegnaDT }];
 }
 const rangeSiSovrappongono = (s1, e1, s2, e2) => s1 < e2 && s2 < e1;
-const puntoDentroRange = (t, s, e) => t >= s && t < e;
+const puntoDentroRange = (t, s, e) => t >= s && t <= e;
 function finestreSiSovrappongono(f1, f2) {
   if (f1.tipo === "range" && f2.tipo === "range") return rangeSiSovrappongono(f1.s, f1.e, f2.s, f2.e);
   if (f1.tipo === "punto" && f2.tipo === "range") return puntoDentroRange(f1.t, f2.s, f2.e);
@@ -1341,7 +1341,7 @@ function ModaleServiziCliente({ cliente, appuntamenti, animali, onClose }) {
   );
 }
 // ---------- Accesso del cliente all'app (codice d'invito) ----------
-const URL_APP_CLIENTE = "INDIRIZZO-DA-COMPLETARE"; // es. https://tuonome.github.io/nome-repo/prenota.html
+const URL_APP_CLIENTE = "https://itmyapp.github.io/SM/prenota"; // es. https://tuonome.github.io/nome-repo/prenota
 function CardAccessoApp({ cliente }) {
   const [codice, setCodice] = useState(null);
   const [lavoro, setLavoro] = useState(false);
@@ -2708,7 +2708,7 @@ function CardNotifiche() {
 // =====================================================================================
 // ============ RICHIESTE DEI CLIENTI — sezione del gestore (da "Prenota") =============
 // =====================================================================================
-const NOME_GESTORE = "Sara"; // da spostare in una tabella "impostazioni"
+let NOME_GESTORE = "Sara"; //  viene riletto dalla tabella "impostazioni" all'apertura
 const DURATA_DEFAULT = { "Passeggiata": 40, "Visita domiciliare": 30, "Pensione": 0 };
 const durataDefaultDi = (tipo) => DURATA_DEFAULT[tipo] ?? 30;
 
@@ -3387,6 +3387,12 @@ function AppCore() {
   const [richStato, setRichStato] = useState("carico"); // carico | ok | errore
   const [richTab, setRichTab] = useState("attesa");
   const [richOrdine, setRichOrdine] = useState("inserimento");
+useEffect(() => {
+    (async () => {
+      const { data, error } = await sb.from("impostazioni").select("valore").eq("chiave", "nome_gestore").maybeSingle();
+      if (!error && data && typeof data.valore === "string" && data.valore.trim()) NOME_GESTORE = data.valore.trim();
+    })();
+  }, []);
   const caricaRichieste = async () => {
     const [rr, rn] = await Promise.all([
       sb.from("richieste").select("*"),
@@ -3671,57 +3677,18 @@ function AppCore() {
     setAppuntamenti((p) => [...p, s]);
     return { id: s.id, creato: true };
   };
-  const ripristinaPrecedente = (r) => ({ ...campiData(r.precedente), stato: "confermata", precedente: null, messaggioGestore: null });
-  const richConferma = async (id, rr) => {
-    const r = richieste.find((x) => x.id === id); if (!r) return;
-    const nuovo = { ...r, ...campiData(rr) };
-    const eraMod = !!r.precedente;
-    const app = await salvaAppuntamentoDaRichiesta(nuovo, rr.tariffaGiorno, rr.tariffaTotale);
-    if (!app) { alert("Errore nel salvataggio dell'appuntamento. La richiesta non è stata confermata."); return; }
-    const ok = await aggiornaRichiesta(id, { ...campiData(rr), stato: "confermata", appuntamentoId: app.id, precedente: null, cronologia: [...r.cronologia, evCron("gestore", eraMod ? "Modifica confermata" : "Richiesta confermata", nuovo)] });
-    if (!ok) {
-      if (app.creato) { await sb.from("appuntamenti").delete().eq("id", app.id); setAppuntamenti((p) => p.filter((a) => a.id !== app.id)); }
-      return;
-    }
-    chiudiNotificheGestore(id);
-    inviaNotificaCliente(r.clienteId, id, eraMod ? "Modifica confermata" : "Richiesta confermata", `${r.tipo}\n${quandoCl(nuovo)}`);
-  };
-  const richProponi = async (id, rr, msg, modifica) => {
-    const r = richieste.find((x) => x.id === id); if (!r) return;
-    const nuovo = { ...r, ...campiData(rr) };
-    const ok = await aggiornaRichiesta(id, { ...campiData(rr), stato: "proposta", messaggioGestore: msg || null, cronologia: [...r.cronologia, evCron("gestore", modifica ? "Proposta modificata" : "Nuova proposta", nuovo, msg)] });
-    if (!ok) return;
-    chiudiNotificheGestore(id);
-    inviaNotificaCliente(r.clienteId, id, modifica ? `Proposta aggiornata da ${NOME_GESTORE}` : `Nuova proposta da ${NOME_GESTORE}`, `${r.tipo}\n${quandoCl(nuovo)}`);
-  };
-  const richElimina = async (id) => {
-    const r = richieste.find((x) => x.id === id); if (!r || r.stato !== "proposta") return;
-    if (r.precedente) {
-      const ok = await aggiornaRichiesta(id, { ...ripristinaPrecedente(r), cronologia: [...r.cronologia, evCron("gestore", "Proposta ritirata", null, "Resta la prenotazione precedente")] });
-      if (!ok) return;
-      chiudiNotificheGestore(id);
-      inviaNotificaCliente(r.clienteId, id, "Proposta ritirata", "Resta valida la tua prenotazione precedente.");
-      return;
-    }
-    const ok = await aggiornaRichiesta(id, { stato: "annullata", messaggioGestore: null, motivoRifiuto: `${NOME_GESTORE} ha ritirato la proposta.`, cronologia: [...r.cronologia, evCron("gestore", "Proposta ritirata")] });
-    if (!ok) return;
-    chiudiNotificheGestore(id);
-    inviaNotificaCliente(r.clienteId, id, `Proposta ritirata da ${NOME_GESTORE}`, `${r.tipo}: la proposta non è più valida`);
-  };
-  const richRifiuta = async (id, motivo) => {
-    const r = richieste.find((x) => x.id === id); if (!r) return;
-    if (r.precedente) {
-      const ok = await aggiornaRichiesta(id, { ...ripristinaPrecedente(r), cronologia: [...r.cronologia, evCron("gestore", "Modifica non accettata", null, motivo || "Resta la prenotazione precedente")] });
-      if (!ok) return;
-      chiudiNotificheGestore(id);
-      inviaNotificaCliente(r.clienteId, id, "Modifica non accettata", motivo || "Resta valida la prenotazione precedente.");
-      return;
-    }
-    const ok = await aggiornaRichiesta(id, { stato: "rifiutata", motivoRifiuto: motivo || null, cronologia: [...r.cronologia, evCron("gestore", "Richiesta rifiutata", null, motivo)] });
-    if (!ok) return;
-    chiudiNotificheGestore(id);
-    inviaNotificaCliente(r.clienteId, id, "Richiesta non accettata", motivo || `${r.tipo}\n${quandoCl(r)}`);
-  };
+
+const chiamaRpc = async (nome, args) => {
+  const { data, error } = await sb.rpc(nome, args);
+  await Promise.all([caricaRichieste(), ricaricaAppuntamenti()]);
+  if (error) { console.error(error); alert(error.message || "Operazione non riuscita. Riprova."); return null; }
+  return data ?? true;
+};
+const argsDate = (rr) => ({ p_data_ritiro: rr.dataRitiro, p_ora_ritiro: rr.oraRitiro, p_data_riconsegna: rr.dataRiconsegna, p_ora_riconsegna: rr.oraRiconsegna, p_durata: rr.durataMin ?? null });
+const richConferma = (id, rr) => chiamaRpc("conferma_richiesta", { p_id: id, ...argsDate(rr), p_tar_giorno: rr.tariffaGiorno, p_tar_totale: rr.tariffaTotale, p_conflitto: conflittiRichiesta(ctx, rr).length > 0 });
+const richProponi = (id, rr, msg, modifica) => chiamaRpc("proponi_richiesta", { p_id: id, ...argsDate(rr), p_msg: msg || null, p_modifica: !!modifica });
+const richElimina = (id) => chiamaRpc("ritira_proposta", { p_id: id });
+const richRifiuta = (id, motivo) => chiamaRpc("rifiuta_richiesta", { p_id: id, p_motivo: motivo || null });
   const azioniRichieste = { conferma: richConferma, proponi: richProponi, elimina: richElimina, rifiuta: richRifiuta };
   const vaiNotifica = (n) => { setRichTab(n.dest === "storico" ? "storico" : "attesa"); setView("richieste"); };
   const campanella = <Campanella lista={notifGestore} onLette={segnaLetteGestore} onVai={vaiNotifica} />;
