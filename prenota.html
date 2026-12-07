@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <meta name="apple-mobile-web-app-title" content="Prenota" />
 <link rel="apple-touch-icon" href="icona.png" />
+<link rel="manifest" href="manifest-prenota.json" />
 <script src="https://cdn.tailwindcss.com/3.4.3"></script>
 <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
@@ -819,6 +820,72 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
     </div>
   );
 }
+// ================= Notifiche sul telefono (push) =================
+const VAPID_PUBLIC = "BJKPNvaetxxYs_qDsZp3BRbamM8zQB0ZIDk3fsAPSyfQdiYkmoKo6V7GAhmeoIVvB7NYbm4cRlyt4m_9B7tZLHg";
+const urlB64ToUint8Array = (b64) => {
+  const riempi = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + riempi).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+};
+const pushSupportato = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function sottoscrizioneCorrente() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? await reg.pushManager.getSubscription() : null;
+}
+async function registraSulServer(sub) {
+  const j = sub.toJSON();
+  const { error } = await sb.rpc("cliente_push_registra", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (error) throw new Error("Salvataggio non riuscito: " + (error.message || ""));
+}
+async function attivaPush() {
+  if (!pushSupportato()) throw new Error("Apri l'app dall'icona sulla Home del telefono per attivare le notifiche.");
+  const permesso = await Notification.requestPermission();
+  if (permesso !== "granted") throw new Error("Permesso negato. Per cambiarlo: Impostazioni del telefono, Notifiche, Prenota.");
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC) });
+  await registraSulServer(sub);
+}
+async function disattivaPush() {
+  try { const sub = await sottoscrizioneCorrente(); if (sub) await sb.rpc("cliente_push_rimuovi", { p_endpoint: sub.endpoint }); } catch (_) {}
+}
+function CardNotificheCliente() {
+  const [stato, setStato] = useState("verifica");
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (!pushSupportato()) { setStato("nonSupportato"); return; }
+    (async () => {
+      try {
+        const sub = await sottoscrizioneCorrente();
+        if (sub && Notification.permission === "granted") { await registraSulServer(sub); setStato("attivo"); }
+        else setStato("spento");
+      } catch (e) { setStato("spento"); }
+    })();
+  }, []);
+  const attiva = async () => {
+    setStato("lavoro"); setMsg("");
+    try { await attivaPush(); setStato("attivo"); }
+    catch (e) { setMsg(e.message); setStato("errore"); }
+  };
+  const sotto =
+    stato === "attivo" ? `Ti avviso quando ${GESTORE} risponde alle tue richieste` :
+    stato === "nonSupportato" ? "Non disponibili qui: apri l'app dall'icona sulla Home del telefono" :
+    stato === "errore" ? msg :
+    stato === "lavoro" ? "Attivazione in corso…" :
+    `Ricevi un avviso quando ${GESTORE} ti risponde`;
+  return (
+    <button onClick={attiva} disabled={stato === "attivo" || stato === "lavoro" || stato === "nonSupportato" || stato === "verifica"} className="w-full rounded-2xl p-4 mt-6 flex items-center gap-3 text-left" style={{ backgroundColor: card, boxShadow: shadowSm }}>
+      <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}>
+        <Bell size={16} color={stato === "attivo" ? sage : gold} />
+      </span>
+      <div className="flex-1">
+        <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{stato === "attivo" ? "Notifiche attive ✓" : "Attiva notifiche"}</p>
+        <p className="ff-sans text-xs mt-0.5" style={{ color: stato === "errore" ? coral : faint }}>{sotto}</p>
+      </div>
+    </button>
+  );
+}
 
 // ================= Home =================
 const GRANDEZZA_GIORNO = 23;
@@ -917,6 +984,8 @@ function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, campanella }) {
           <div className="flex flex-col gap-2">
             {prossimi.map((a) => <CardAppuntamento key={a.id} a={a} nome={nomeAn(a.animaleId)} mostraAnimale={mieiAnimali.length >= 2} />)}
           </div>}
+                <CardNotificheCliente />
+
         <button onClick={onEsci} className="ff-sans text-[11px] mt-8 block mx-auto underline" style={{ color: faint }}>Esci da questo telefono</button>
       </div>
     </div>
@@ -1222,7 +1291,7 @@ function App() {
         <Modale titolo="Uscire da questo telefono?" tono={coral}
           testo={`Per rientrare servirà un nuovo codice d'invito da ${GESTORE}.`}
           conferma="Sì, esci" annulla="No, resta" onClose={() => setConfermaEsci(false)}
-          onConferma={async () => { setConfermaEsci(false); await sb.auth.signOut(); }} />
+          onConferma={async () => { setConfermaEsci(false); await disattivaPush(); await sb.auth.signOut(); }} />
       )}
     </div>
   );
