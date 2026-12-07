@@ -1142,7 +1142,7 @@ function BarraCliente({ pagina, onPagina, badge, inCorso }) {
     </button>
   );
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))"
+    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingTop: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))", paddingBottom: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))"
  }}>
       <div className="max-w-md mx-auto flex items-center" style={{ height: 56 }}>
         {voce("home", HomeI, "Home", 0, inCorso && pagina !== "home")}
