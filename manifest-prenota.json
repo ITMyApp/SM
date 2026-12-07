@@ -1,0 +1,13 @@
+{
+  "name": "Prenota",
+  "short_name": "Prenota",
+  "id": "prenota",
+  "start_url": "prenota.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2EEE4",
+  "theme_color": "#F2EEE4",
+  "icons": [
+    { "src": "icona.png", "sizes": "1254x1254", "type": "image/png" }
+  ]
+}
