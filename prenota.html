@@ -501,11 +501,11 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
     const boxStyle = { ...inputBg, border: rosso ? `1.5px solid ${coral}` : inputBg.border, backgroundColor: rosso ? "#FBE9E2" : inputBg.backgroundColor, color: rosso ? coral : ink, transition: "color .12s, background-color .12s" };
 
     corpo = (<>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5" style={{ padding: "0 " + (LARG_CURSORE / 2) + "px" }}>
         <div>
           <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Ora</span>
           <div className="relative">
-            <select value={hh} onChange={(e) => { const h = e.target.value; if (!h) azzera(); else muovi(toMin(`${h}:${mm || "00"}`)); }} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
+            <select value={hh} onChange={(e) => { const h = e.target.value; if (!h) azzera(); else muovi(toMin(`${h}:${mm || "00"}`)); }} className="ff-sans w-full h-10 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
               <option value="">--</option>
               {ore.map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
@@ -515,7 +515,7 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
         <div>
           <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>Minuti</span>
           <div className="relative">
-            <select value={mm} disabled={!hh} onChange={(e) => muovi(toMin(`${hh}:${e.target.value}`))} className="ff-sans w-full h-11 rounded-xl pl-2 pr-6 text-lg" style={{ ...boxStyle, opacity: hh ? 1 : 0.5 }}>
+            <select value={mm} disabled={!hh} onChange={(e) => muovi(toMin(`${hh}:${e.target.value}`))} className="ff-sans w-full h-10 rounded-xl pl-2 pr-6 text-lg" style={{ ...boxStyle, opacity: hh ? 1 : 0.5 }}>
               {!mm && <option value="">--</option>}
               {minuti.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
