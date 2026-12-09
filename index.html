@@ -1451,17 +1451,18 @@ function VistaClienti({ appuntamenti, animali, clienti, onSalvaClienteAnimale, o
           </div>
           <button onClick={() => setEspansoAperto(true)} className="ff-sans text-xs font-medium px-3 h-9 rounded-lg shrink-0" style={{ backgroundColor: paperDeep, color: ink }}>Espandi</button>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-2 mb-4 -mx-1 px-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1">
+
           {coppieFiltrate.length === 0 && <p className="ff-sans text-xs" style={{ color: faint }}>Nessun risultato.</p>}
           {coppieFiltrate.map(({ an, cl }) => {
             const active = an.id === selId;
             return (
-              <button key={an.id} onClick={() => setSelId(an.id)} className="ff-sans text-left rounded-xl px-2 py-2 flex items-center gap-2 shrink-0" style={{ backgroundColor: active ? pine : card, width: 132 }}>
-<Avatar foto={an.foto} size={40} active={active} />
+              <button key={an.id} onClick={() => setSelId(an.id)} className="ff-sans text-left rounded-xl px-[9px] py-[9px] flex items-center gap-[9px] shrink-0" style={{ backgroundColor: active ? pine : card, width: 152 }}>
+<Avatar foto={an.foto} size={46} active={active} />
 
                 <div className="min-w-0">
-                  <p className="text-[11px] truncate leading-tight" style={{ color: active ? paper : ink }}>{an.nome}</p>
-                  <p className="text-[9px] truncate leading-tight" style={{ color: active ? "#C9CFBB" : faint }}>{cl.nome}</p>
+                <p className="text-[12.5px] truncate leading-tight" style={{ color: active ? paper : ink }}>{an.nome}</p>
+<p className="text-[10.5px] truncate leading-tight" style={{ color: active ? "#C9CFBB" : faint }}>{cl.nome}</p>
                 </div>
               </button>
             );
