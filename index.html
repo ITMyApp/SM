@@ -1456,8 +1456,9 @@ function VistaClienti({ appuntamenti, animali, clienti, onSalvaClienteAnimale, o
           {coppieFiltrate.map(({ an, cl }) => {
             const active = an.id === selId;
             return (
-              <button key={an.id} onClick={() => setSelId(an.id)} className="ff-sans text-left rounded-xl px-2 py-1.5 flex items-center gap-1.5 shrink-0" style={{ backgroundColor: active ? pine : card, width: 104 }}>
-                <Avatar foto={an.foto} size={26} active={active} />
+              <button key={an.id} onClick={() => setSelId(an.id)} className="ff-sans text-left rounded-xl px-2 py-2 flex items-center gap-2 shrink-0" style={{ backgroundColor: active ? pine : card, width: 132 }}>
+<Avatar foto={an.foto} size={40} active={active} />
+
                 <div className="min-w-0">
                   <p className="text-[11px] truncate leading-tight" style={{ color: active ? paper : ink }}>{an.nome}</p>
                   <p className="text-[9px] truncate leading-tight" style={{ color: active ? "#C9CFBB" : faint }}>{cl.nome}</p>
