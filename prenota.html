@@ -1104,7 +1104,6 @@ function SchedaAnimale({ animale, onClose, onSalvato }) {
           </div>
           <div className="flex items-center gap-3 mb-4">
             <Avatar size={72} foto={animale.foto} />
-            <p className="ff-sans text-xs" style={{ color: faint }}>La foto la gestisce {GESTORE}.</p>
           </div>
           <Campo label="Nome"><input className={inputStyle} style={inputBg} maxLength={40} value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Campo>
           <div className="grid grid-cols-2 gap-3">
@@ -1243,8 +1242,7 @@ function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, onApriAnimale, cam
       <div className="sticky top-0 z-30 -mx-4 px-4 pb-1" style={{ paddingTop: 6, ...sfondoSticky }}>
         <Testata sopra={fmtGiornoLungo(oggi)} titolo={`Ciao, ${cliente.nome.split(" ")[0]}`} campanella={campanella} compatta />
         <div className="flex gap-2 mb-3 flex-wrap">
-          {mieiAnimali.map((a) => <button key={a.id} onClick={() => onApriAnimale(a.id)} className="ff-sans text-[13px] rounded-full pl-1 pr-4 py-1 flex items-center gap-2.5" style={{ backgroundColor: card, boxShadow: shadowXs, color: ink }}><Avatar size={36} foto={a.foto} />{a.nome}</button>)}
-
+{mieiAnimali.map((a) => <button key={a.id} onClick={() => onApriAnimale(a.id)} className="ff-sans text-[15px] rounded-full pl-1.5 pr-5 py-1.5 flex items-center gap-3" style={{ backgroundColor: card, boxShadow: shadowXs, color: ink }}><Avatar size={48} foto={a.foto} />{a.nome}</button>)}
         </div>
         <button onClick={onNuova} className="w-full rounded-3xl p-5 text-left flex items-center gap-4" style={{ backgroundColor: pineDeep, boxShadow: shadowMd, backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 42%)" }}>
           <div className="flex-1">
