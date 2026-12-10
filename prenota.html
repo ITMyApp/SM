@@ -647,17 +647,16 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
   // Pensione — tocco su un giorno del calendario (stessa logica della demo)
   const onPick = (iso) => {
 if (!isPens) {
-      if (piu) {
+       if (piu) {
         if (giorni.includes(iso)) {
-          if (giornoAperto === iso) { setGiornoAperto(null); }
-          else { setGiornoAperto(iso); setModoDef(!oraDef); }
+          setGiornoAperto(giornoAperto === iso ? null : iso);
           return;
         }
         setGiorni((gs) => gs.concat([iso]));
-        if (!oraDef) { setGiornoAperto(iso); setModoDef(true); }
-        else { setModoDef(false); }
+        setGiornoAperto(iso);
         return;
       }
+
       if (iso === data) { setData(null); setOra(null); } else { setData(iso); setOra(null); }
       return;
     }
@@ -719,31 +718,27 @@ if (!isPens) {
   }, [piu, giorni, servizio, liberiG]);
 
   const riprovaGiorni = () => setLiberiG((c) => { const n = {}; Object.keys(c).forEach((k) => { if (!c[k].errore) n[k] = c[k]; }); return n; });
+   const senzaOraG = piu ? elencoGiorni.filter((g) => !oraEff(g)) : [];
   const cambiaPiu = (v) => {
     if (v) {
-      setPiu(true); setGiorni(data ? [data] : []); setOraDef(data ? ora : null); setOre({}); setGiornoAperto(null); setModoDef(false);
+      setPiu(true); setGiorni(data ? [data] : []); setOre(data && ora ? { [data]: ora } : {}); setGiornoAperto(null);
       setData(null); setOra(null);
     } else {
       const p = elencoGiorni[0] || null;
       setPiu(false); setData(p); setOra(p ? oraEff(p) : null);
-      setGiorni([]); setOraDef(null); setOre({}); setGiornoAperto(null); setModoDef(false);
+      setGiorni([]); setOre({}); setGiornoAperto(null);
     }
   };
-  const impostaOraGiorno = (g, v) => {
-    if (modoDef) setOraDef(v);
-    else setOre((o) => ({ ...o, [g]: v }));
-  };
-  const applicaATutti = (t) => { setOraDef(t); setOre({}); setModoDef(false); };
+  const impostaOraGiorno = (g, v) => { setOre((o) => ({ ...o, [g]: v })); };
   const togliGiorno = (g) => {
     setGiorni((gs) => gs.filter((x) => x !== g));
     setOre((o) => { const n = { ...o }; delete n[g]; return n; });
     setGiornoAperto(null);
-    if (giorni.length <= 1) setOraDef(null);
   };
   const vaiAlGiorno = (g) => {
     const dd = fromISO(g);
     setMese(new Date(dd.getFullYear(), dd.getMonth(), 1));
-    setGiornoAperto(g); setModoDef(!oraDef);
+    setGiornoAperto(g);
     setTimeout(() => { const el = document.getElementById("pannello-multi"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 250);
   };
   const pannelloMulti = !giornoP ? null : (
@@ -751,11 +746,8 @@ if (!isPens) {
       <ZonaOrari key={"m-" + giornoP} iso={giornoP} titolo={fmtGiornoLungo(giornoP)} etichetta="Inizio" ora={oraEff(giornoP)}
         onOra={(v) => impostaOraGiorno(giornoP, v)} carica={() => api.orari(giornoP, servizio, null)} />
       <div className="flex items-center justify-between gap-3 px-1 mb-3">
-        <button type="button" onClick={() => togliGiorno(giornoP)} className="ff-sans text-xs" style={{ color: coral }}>Togli questo giorno</button>
-        {elencoGiorni.length > 1 && oraEff(giornoP) && (
-          <button type="button" onClick={() => applicaATutti(oraEff(giornoP))} className="ff-sans text-xs font-medium" style={{ color: gold }}>Usa questo orario per tutti</button>
-        )}
-        <button type="button" onClick={() => setGiornoAperto(null)} className="ff-sans text-xs font-semibold" style={{ color: ink }}>Chiudi</button>
+        <button type="button" onClick={() => togliGiorno(giornoP)} className="press-down ff-sans text-xs font-semibold px-3.5 h-6 rounded-full" style={{ backgroundColor: "#F3D5CC", color: "#9A3F27", boxShadow: shadowXs }}>Togli giorno</button>
+        <button type="button" onClick={() => setGiornoAperto(null)} className="press-down ff-sans text-xs font-semibold px-3.5 h-6 rounded-full" style={{ backgroundColor: "#DDE5D2", color: pine, boxShadow: shadowXs }}>Chiudi</button>
       </div>
     </div>
   );
@@ -896,8 +888,7 @@ if (!isPens) {
             <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ backgroundColor: piu ? gold : "transparent", border: piu ? "none" : "1.5px solid #C7C2AE" }}>{piu && <Check size={14} color="#2A1C05" sw={3} />}</span>
             <div className="flex-1 min-w-0">
               <p className="ff-sans text-sm font-medium" style={{ color: ink }}>Più giorni</p>
-              <p className="ff-sans text-[11px]" style={{ color: faint }}>Stesso orario in più giorni, modificabile per ciascuno</p>
-            </div>
+              <p className="ff-sans text-[11px]" style={{ color: faint }}>Scegli i giorni e l'orario di ognuno</p>            </div>
           </button>
         )}
         <Calendario mese={mese} onMese={setMese} info={info} errore={erroreMese} onRiprova={riprovaMese}
@@ -915,30 +906,29 @@ if (!isPens) {
                   : <ZonaOrari key={"rit-" + pens.a} iso={pens.a} titolo={fmtGiornoLungo(pens.a)} sottotitolo="Fine Pensione" etichetta="Fine" ora={pens.oraA} onOra={(v) => setPens((p) => ({ ...p, oraA: v }))}
                       minOra={pens.a === pens.da ? pens.oraDa : null} carica={() => api.orari(pens.a, "Pensione", ignoraId)} onAvanti={avanti} avantiOn={avantiAbilitato} suggerimento={suggerimentoPens} />)
               : null} />
-          {piu && (
+         {piu && (
           <div className="mt-3">
             <Titolo>Giorni scelti ({giorni.length})</Titolo>
-            {giorni.length === 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Tocca un giorno sul calendario e scegli l'orario. Gli altri giorni che aggiungi avranno lo stesso orario.</p>}
+            {giorni.length === 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Tocca un giorno sul calendario e scegli il suo orario.</p>}
             <div className="flex flex-wrap gap-1.5 mb-3">
               {elencoGiorni.map((g) => {
                 const s = statoGiorno(g);
-                const rosso = s === "occupato" || (s === "senzaOra" && !!oraDef);
+                const rosso = s === "occupato";
+                const manca = s === "senzaOra";
                 const t = oraEff(g);
                 return (
-                  <div key={g} className="flex items-center rounded-full" style={{ backgroundColor: rosso ? "#FBE9E2" : card, border: rosso ? "1px solid " + coral : "1px solid transparent", boxShadow: shadowXs }}>
-                    <button type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-xs pl-3 pr-1.5 py-1.5" style={{ color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
-                    <button type="button" onClick={() => togliGiorno(g)} aria-label="Togli il giorno" className="pr-2.5 pl-1 py-1.5"><XIcon size={12} color={rosso ? coral : faint} /></button>
-                  </div>
+                  <button key={g} type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-xs rounded-full px-3 py-1.5" style={{ backgroundColor: rosso ? "#FBE9E2" : card, border: rosso ? "1px solid " + coral : (manca ? "1px dashed " + gold : "1px solid transparent"), boxShadow: shadowXs, color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
                 );
               })}
             </div>
-            {rossi.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{rossi.length === 1 ? "1 giorno non è libero" : rossi.length + " giorni non sono liberi"} a quell'orario (in rosso). Toccali e scegli un altro orario.</p>}
+            {senzaOraG.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: "#8A6A1A" }}>{senzaOraG.length === 1 ? "Manca l'orario per: " : "Mancano gli orari per: "}{senzaOraG.map((g) => fmtGiornoCorto(g)).join(", ")}. Tocca il giorno per sceglierlo.</p>}
+            {rossi.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{rossi.length === 1 ? "1 giorno non è libero" : rossi.length + " giorni non sono liberi"} all'orario scelto (in rosso). Toccali e scegli un altro orario.</p>}
             {giorniInErrore && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>Non riesco a controllare alcuni giorni. <button type="button" onClick={riprovaGiorni} className="underline font-medium">Riprova</button></p>}
-            {giorniInCarico && !giorniInErrore && rossi.length === 0 && giorni.length > 0 && !!oraDef && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Controllo la disponibilità dei giorni…</p>}
-            {giorni.length > 0 && !oraDef && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Scegli l'orario di inizio con il cursore o con i due riquadri.</p>}
+            {giorniInCarico && !giorniInErrore && rossi.length === 0 && senzaOraG.length === 0 && giorni.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Controllo la disponibilità dei giorni…</p>}
             <BtnOro disabled={!multiOk} onClick={() => setStep(3)}>Avanti</BtnOro>
           </div>
         )}
+
 
         {isPens && (
           <div className="mt-4">
