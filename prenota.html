@@ -103,7 +103,7 @@ const oggiISO = () => toISO(new Date());
   const fmtGiornoCorto = (iso) => { var d = fromISO(iso); return GIORNI_SHORT[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI_BREVI[d.getMonth()]; };
 
 const fmtGiornoLungo = (iso) => { const d = fromISO(iso); return `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()].toLowerCase()}`; };
-const fmtGiornoEsteso = (iso) => { const d = fromISO(iso); const y = d.getFullYear(); return `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()]}${y !== new Date().getFullYear() ? " " + y : ""}`; };
+const fmtGiornoEsteso = (iso) => { if (!iso) return ""; const d = fromISO(iso); const y = d.getFullYear(); return GIORNI_FULL[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI[d.getMonth()] + (y !== new Date().getFullYear() ? " " + y : ""); };
 const DT = (d, o) => new Date(`${d}T${o}`);
 const futura = (d, o) => DT(d, o) > new Date();
 const fmtEuro = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return "€" + (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")); };
@@ -765,7 +765,7 @@ if (!isPens) {
   const prop = isPens
     ? { tipo: servizio, dataRitiro: pens.da, oraRitiro: pens.oraDa, dataRiconsegna: pens.a, oraRiconsegna: pens.oraA }
     : { tipo: servizio, dataRitiro: dataBase, oraRitiro: oraBase, dataRiconsegna: dataBase, oraRiconsegna: null };
-  const testoQuando = !prop.dataRitiro ? "" : (piu ? elencoGiorni.map((g) => fmtGiornoEsteso(g) + " · alle " + oraEff(g)).join("\n") : quandoCl(prop));
+  const testoQuando = (!prop.dataRitiro || (isPens && !prop.dataRiconsegna)) ? "" : (piu ? elencoGiorni.map((g) => fmtGiornoEsteso(g) + " · alle " + oraEff(g)).join("\n") : quandoCl(prop));
 
 
   const avantiAbilitato = isPens ? (fase === "ritiro" ? !!pensCompleta : !!pens.oraDa) : !!(data && ora);
@@ -1448,7 +1448,7 @@ function App() {
   const carica = async () => {
     const { data, error } = await sb.rpc("cliente_dati");
     if (error) {
-      if (/non autorizzato/i.test(error.message || "")) { await sb.auth.signOut(); return; }
+      if (/non autorizzato/i.test(error.message || "")) { await sb.auth.signOut({ scope: "local" }); return; }
       setErrCarica(error.message || "Errore di caricamento"); return;
     }
     GESTORE = data.gestore || "Sara";
@@ -1584,7 +1584,7 @@ function App() {
         <Modale titolo="Uscire da questo telefono?" tono={coral}
           testo={`Per rientrare servirà un nuovo codice d'invito da ${GESTORE}.`}
           conferma="Sì, esci" annulla="No, resta" onClose={() => setConfermaEsci(false)}
-          onConferma={async () => { setConfermaEsci(false); await disattivaPush(); await sb.auth.signOut(); }} />
+          onConferma={async () => { setConfermaEsci(false); await disattivaPush(); await sb.auth.signOut({ scope: "local" }); }} />
       )}
     </div>
   );
