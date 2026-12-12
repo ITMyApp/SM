@@ -92,19 +92,18 @@ const MESI_BREVI = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott",
 const GIORNI_SHORT = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
 const GIORNI_FULL = ["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
 const pad = (n) => String(n).padStart(2, "0");
-const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toISO = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const fromISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
 const mondayOf = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const minToTime = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const minToTime = (m) => pad(Math.floor(m / 60) % 24) + ":" + pad(m % 60);
 const giorniTra = (a, b) => Math.max(1, Math.round((fromISO(b) - fromISO(a)) / 86400000) + 1);
 const oggiISO = () => toISO(new Date());
-  const fmtGiornoCorto = (iso) => { var d = fromISO(iso); return GIORNI_SHORT[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI_BREVI[d.getMonth()]; };
-
-const fmtGiornoLungo = (iso) => { const d = fromISO(iso); return `${GIORNI_FULL[(d.getDay() + 6) % 7]} ${d.getDate()} ${MESI[d.getMonth()].toLowerCase()}`; };
+const fmtGiornoCorto = (iso) => { var d = fromISO(iso); return GIORNI_SHORT[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI_BREVI[d.getMonth()]; };
+const fmtGiornoLungo = (iso) => { const d = fromISO(iso); return GIORNI_FULL[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI[d.getMonth()].toLowerCase(); };
 const fmtGiornoEsteso = (iso) => { if (!iso) return ""; const d = fromISO(iso); const y = d.getFullYear(); return GIORNI_FULL[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MESI[d.getMonth()] + (y !== new Date().getFullYear() ? " " + y : ""); };
-const DT = (d, o) => new Date(`${d}T${o}`);
+const DT = (d, o) => new Date(d + "T" + o);
 const futura = (d, o) => DT(d, o) > new Date();
 const fmtEuro = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return "€" + (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")); };
 const fmtTs = (ts) => new Date(ts).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -114,11 +113,11 @@ function useMinuto() {
 }
 function quandoCl(r) {
   if (r.tipo === "Pensione") {
-    const a = `Da ${fmtGiornoEsteso(r.dataRitiro)}${r.oraRitiro ? " · alle " + r.oraRitiro : ""}`;
-    const b = `A ${fmtGiornoEsteso(r.dataRiconsegna)}${r.oraRiconsegna ? " · alle " + r.oraRiconsegna : ""}`;
-    return `${a}\n${b}`;
+    const a = "Da " + fmtGiornoEsteso(r.dataRitiro) + (r.oraRitiro ? " · alle " + r.oraRitiro : "");
+    const b = "A " + fmtGiornoEsteso(r.dataRiconsegna) + (r.oraRiconsegna ? " · alle " + r.oraRiconsegna : "");
+    return a + "\n" + b;
   }
-  return `${fmtGiornoEsteso(r.dataRitiro)} · alle ${r.oraRitiro}`;
+  return fmtGiornoEsteso(r.dataRitiro) + " · alle " + r.oraRitiro;
 }
 const ultimoTs = (r) => (r.cronologia && r.cronologia.length ? r.cronologia[r.cronologia.length - 1].ts : r.creataIl || "");
 const eCompletata = (r) => r.stato === "confermata" && !futura(r.dataRitiro, r.oraRitiro);
@@ -129,8 +128,8 @@ const attiva = (r) => r.stato === "in_attesa" || r.stato === "proposta";
 function msgErrore(e) {
   const m = String((e && e.message) || e || "");
   const mappa = [
-        [/giorni ripetuti|nessun giorno|orari non validi/i, "Controlla i giorni e gli orari scelti, senza ripetizioni."],
-
+    [/giorni ripetuti|nessun giorno|orari non validi/i, "Controlla i giorni e gli orari scelti, senza ripetizioni."],
+    [/orari troppo vicini/i, "Due orari dello stesso giorno sono troppo vicini."],
     [/orario di inizio non disponibile/i, "Quell'orario è appena stato occupato. Scegline un altro."],
     [/orario di riconsegna non disponibile/i, "L'orario di fine non è più disponibile. Scegline un altro."],
     [/richiesta identica/i, "Hai già inviato questa richiesta."],
@@ -149,7 +148,6 @@ function msgErrore(e) {
   const suff = mg ? " (giorno " + mg[1] + ")" : "";
   for (const [re, t] of mappa) if (re.test(m)) return t + suff;
   return m || "Operazione non riuscita. Riprova.";
-
 }
 
 // ================= Icone =================
@@ -226,7 +224,7 @@ function Cronologia({ r }) {
         return (
           <div key={i} className="mb-1.5 last:mb-0">
             <p className="ff-sans text-[11px]" style={{ color: faint }}>{fmtTs(c.ts)} · <b style={{ color: c.chi === "cliente" ? pine : gold }}>{chi}</b></p>
-            <p className="ff-sans text-xs" style={{ color: ink }}>{c.evento}{det ? ` — ${det}` : ""}</p>
+            <p className="ff-sans text-xs" style={{ color: ink }}>{c.evento}{det ? " — " + det : ""}</p>
           </div>
         );
       })}
@@ -269,7 +267,7 @@ function Campanella({ lista, onLette, onVai }) {
                   {lista.map((n) => {
                     const evid = nuove.includes(n.id) || !n.letta;
                     return (
-                      <button key={n.id} onClick={() => { setAperto(false); onVai(n); }} className="text-left rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ backgroundColor: evid ? "#FFF8E8" : "#F7F4EA", border: evid ? `1px solid ${goldSoft}` : "1px solid transparent" }}>
+                      <button key={n.id} onClick={() => { setAperto(false); onVai(n); }} className="text-left rounded-2xl px-3.5 py-3 flex items-start gap-3" style={{ backgroundColor: evid ? "#FFF8E8" : "#F7F4EA", border: evid ? "1px solid " + goldSoft : "1px solid transparent" }}>
                         <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: evid ? gold : paperDeep }}><Bell size={15} color={evid ? "#2A1C05" : pine} /></span>
                         <div className="min-w-0 flex-1">
                           <p className="ff-sans text-sm font-semibold" style={{ color: ink }}>{n.titolo}</p>
@@ -354,7 +352,6 @@ function NavMese({ mese, onMese }) {
   );
 }
 function Calendario({ mese, onMese, info, errore, onRiprova, sel, range, multi, rossi, minGiorno, onPick, panel }) {
-
   const tocco = useRef(null);
   const y = mese.getFullYear(), m = mese.getMonth();
   const primo = new Date(y, m, 1);
@@ -378,17 +375,15 @@ function Calendario({ mese, onMese, info, errore, onRiprova, sel, range, multi, 
     let disabled = !i || i.stato !== "libero";
     if (minGiorno && iso < minGiorno) disabled = true;
     const selezionato = multi ? multi.includes(iso) : (range ? (iso === range.da || iso === range.a) : iso === sel);
-
     const inRange = range && range.da && range.a && iso > range.da && iso < range.a;
     let bg = card, col = ink;
     if (selezionato) { bg = (rossi && rossi.includes(iso)) ? coral : pine; col = paper; }
-
     else if (inRange) { bg = "rgba(180,131,42,0.20)"; }
     else if (!i) { bg = "transparent"; col = "#C7C2AE"; }
     else if (disabled) { bg = "#EFEBDF"; col = "#B7B39F"; }
     return (
       <button key={iso} disabled={disabled && !selezionato} onClick={() => onPick(iso)} className="press-cell ff-sans aspect-square rounded-xl flex items-center justify-center"
-        style={{ backgroundColor: bg, color: col, boxShadow: selezionato ? shadowMd : (i && !disabled ? shadowXs : "none"), border: iso === sel ? `1.5px solid ${gold}` : iso === oggi ? `1.5px solid ${gold}` : "1.5px solid transparent", opacity: !info ? 0.5 : 1 }}>
+        style={{ backgroundColor: bg, color: col, boxShadow: selezionato ? shadowMd : (i && !disabled ? shadowXs : "none"), border: (iso === sel || iso === oggi) ? "1.5px solid " + gold : "1.5px solid transparent", opacity: !info ? 0.5 : 1 }}>
         <span className="text-sm" style={{ fontWeight: selezionato ? 600 : 400 }}>{d.getDate()}</span>
       </button>
     );
@@ -400,7 +395,7 @@ function Calendario({ mese, onMese, info, errore, onRiprova, sel, range, multi, 
       <div className="grid grid-cols-7 gap-1.5 mb-1.5 mt-1">
         {GIORNI_SHORT.map((g) => <span key={g} className="ff-sans text-[10px] text-center" style={{ color: faint }}>{g}</span>)}
       </div>
-      <div key={`${y}-${m}`} style={{ animation: `${dirRef.current > 0 ? "entraDx" : "entraSx"} .3s cubic-bezier(0.16,1,0.3,1) backwards` }}>
+      <div key={y + "-" + m} style={{ animation: (dirRef.current > 0 ? "entraDx" : "entraSx") + " .3s cubic-bezier(0.16,1,0.3,1) backwards" }}>
         {settimane.map((w, wi) => {
           const haSel = sel && w.some((d) => toISO(d) === sel);
           return (
@@ -423,8 +418,9 @@ function Calendario({ mese, onMese, info, errore, onRiprova, sel, range, multi, 
   );
 }
 
-// ================= Pannello orari (striscia con cursore + Ora + Minuti) =================
-// Gli orari liberi arrivano dal server. Sopra una zona occupata cursore, ora e minuti diventano rossi.
+// ================= Pannello orari (riquadri Ora e Minuti + striscia indicatrice) =================
+// Gli orari liberi arrivano dal server. L'orario si sceglie SOLO dai due riquadri:
+// la striscia non risponde al dito, mostra soltanto dove cade l'orario scelto (lente di vetro).
 // Scala non lineare: le ore notturne (00–06) sono compresse, quelle diurne hanno più spazio.
 const LARG_CURSORE = 26;
 const COL_LIBERO = "rgba(124,135,104,0.30)";
@@ -432,19 +428,30 @@ const RIGHE_OCCUPATO = "repeating-linear-gradient(45deg, #CFC9B4, #CFC9B4 4px, #
 const NOTTE_FINE = 360, NOTTE_PCT = 17;
 const PASSO = 5;
 const scalaF = (m) => m <= NOTTE_FINE ? (m / NOTTE_FINE) * NOTTE_PCT : NOTTE_PCT + ((m - NOTTE_FINE) / (1440 - NOTTE_FINE)) * (100 - NOTTE_PCT);
-const scalaInv = (p) => p <= NOTTE_PCT ? (p / NOTTE_PCT) * NOTTE_FINE : NOTTE_FINE + ((p - NOTTE_PCT) / (100 - NOTTE_PCT)) * (1440 - NOTTE_FINE);
 const TICKS_ORE = [0, 360, 540, 720, 900, 1080, 1260, 1440];
-function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, minOra, onAvanti, avantiOn, suggerimento }) {
+const GAP_SLOT = 45;
+const ORD = ["prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava", "nona", "decima"];
+const ordinale = (i) => (i < ORD.length ? ORD[i] : (i + 1) + "ª");
+const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, valori, onValori, nomeServizio, minOra, onAvanti, avantiOn, suggerimento }) {
+  const multi = !!valori;
+  const lista = multi ? valori : [ora || null];
   const [g, setG] = useState(null);
-  const [cur, setCur] = useState(ora ? toMin(ora) : null);
-  const [inDrag, setInDrag] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const ix = Math.max(0, Math.min(idx, lista.length - 1));
+  const [cur, setCur] = useState(lista[0] ? toMin(lista[0]) : null);
   const [tentativo, setTentativo] = useState(0);
-  const pista = useRef(null);
-  const attivo = useRef(false);
-  const ultimo = useRef(ora || null);
+  const ultimo = useRef(lista[0] || null);
   useEffect(() => { let vivo = true; setG(null); carica().then((r) => vivo && setG(r)); return () => { vivo = false; }; }, [iso, tentativo]);
 
-  const liberi = useMemo(() => g && !g.errore ? (minOra ? g.liberi.filter((t) => toMin(t) > toMin(minOra)) : g.liberi) : [], [g, minOra]);
+  const altri = multi ? lista.filter((v, i) => i !== ix && !!v) : [];
+  const chiaveAltri = altri.join(",");
+  const liberi = useMemo(() => {
+    if (!g || g.errore) return [];
+    let b = minOra ? g.liberi.filter((t) => toMin(t) > toMin(minOra)) : g.liberi;
+    if (altri.length) b = b.filter((t) => altri.every((o) => Math.abs(toMin(t) - toMin(o)) >= GAP_SLOT));
+    return b;
+  }, [g, minOra, chiaveAltri]);
   const libSet = useMemo(() => new Set(liberi), [liberi]);
   const blocchi = useMemo(() => {
     if (!g || g.errore) return [];
@@ -458,13 +465,42 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
     return out;
   }, [g, libSet]);
 
+  const scriviSlot = (i, v) => {
+    if (multi) { const nuovo = lista.slice(); nuovo[i] = v; onValori(nuovo); }
+    else onOra(v);
+  };
   const muovi = (c) => {
     setCur(c);
     const t = minToTime(c);
     const nuovo = libSet.has(t) ? t : null;
-    if (nuovo !== ultimo.current) { ultimo.current = nuovo; onOra(nuovo); }
+    if (nuovo !== ultimo.current) { ultimo.current = nuovo; scriviSlot(ix, nuovo); }
   };
-  const azzera = () => { setCur(null); if (ultimo.current !== null) { ultimo.current = null; onOra(null); } };
+  const azzera = () => { setCur(null); if (ultimo.current !== null) { ultimo.current = null; scriviSlot(ix, null); } };
+  const vaiSlot = (i) => {
+    setIdx(i);
+    const v = lista[i];
+    setCur(v ? toMin(v) : null);
+    ultimo.current = v || null;
+  };
+  const aggiungi = () => { onValori(lista.concat([null])); setIdx(lista.length); setCur(null); ultimo.current = null; };
+  const togli = (i) => {
+    const nuovo = lista.filter((_, j) => j !== i);
+    onValori(nuovo);
+    const ni = Math.max(0, Math.min(ix > i ? ix - 1 : ix, nuovo.length - 1));
+    setIdx(ni);
+    const v = nuovo[ni];
+    setCur(v ? toMin(v) : null);
+    ultimo.current = v || null;
+  };
+
+  const tutti = lista.filter(Boolean);
+  const restano = g && !g.errore ? g.liberi.filter((t) => tutti.every((o) => Math.abs(toMin(t) - toMin(o)) >= GAP_SLOT)) : [];
+  const nSlot = lista.length;
+  const conNome = multi && !!nomeServizio;
+  const nomeMin = nomeServizio === "Visita domiciliare" ? "visita" : (nomeServizio ? nomeServizio.toLowerCase() : "");
+  const etichettaSlot = conNome && nSlot > 1 ? maiuscola(ordinale(ix)) + " " + nomeMin : etichetta;
+  const nomeRiga = conNome && nSlot > 1 ? maiuscola(ordinale(ix)) + " " + nomeMin : etichetta;
+  const tuttiPieni = lista.every(Boolean);
 
   const tStr = cur != null ? minToTime(cur) : null;
   const hh = tStr ? tStr.slice(0, 2) : "";
@@ -472,10 +508,29 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
   const valido = !!tStr && libSet.has(tStr);
   const rosso = !!tStr && !valido;
 
+  const pillole = (conNome && nSlot > 1) ? (
+    <div className="flex flex-wrap gap-1.5 mb-2.5">
+      {lista.map((v, i) => (
+        <div key={i} className="flex items-center rounded-full" style={{ backgroundColor: i === ix ? "#FFF8E8" : card, border: i === ix ? "1.5px solid " + gold : "1px solid #E4DFCE" }}>
+          <button type="button" onClick={() => vaiSlot(i)} className="ff-sans text-xs pl-2.5 pr-1.5 py-1" style={{ color: ink, fontWeight: i === ix ? 600 : 400 }}>{(i + 1) + "ª · " + (v || "--:--")}</button>
+          <button type="button" onClick={() => togli(i)} aria-label="Togli questo orario" className="pr-2 pl-0.5 py-1"><XIcon size={11} color={faint} /></button>
+        </div>
+      ))}
+    </div>
+  ) : null;
+
+  const bottoneAggiungi = conNome ? (
+    restano.length > 0 ? (
+      <button type="button" disabled={!tuttiPieni} onClick={aggiungi} className="press-down ff-sans text-xs font-semibold flex items-center gap-1.5 rounded-2xl pl-2 pr-3 py-1.5 mt-1.5 text-left" style={{ backgroundColor: "#F2EFE6", color: ink, opacity: tuttiPieni ? 1 : 0.45, marginLeft: LARG_CURSORE / 2 }}>
+        <span className="shrink-0 flex items-center"><Plus size={13} color={gold} sw={2.5} /></span>{"Aggiungi un'altra " + nomeMin + " in questo giorno"}
+      </button>
+    ) : (tuttiPieni ? <p className="ff-sans text-[11px] mt-1.5" style={{ color: faint, padding: "0 " + (LARG_CURSORE / 2) + "px" }}>Nessun altro orario libero in questo giorno.</p> : null)
+  ) : null;
+
   let corpo;
   if (!g) corpo = <p className="ff-sans text-xs" style={{ color: faint }}>Cerco gli orari liberi…</p>;
   else if (g.errore) corpo = <p className="ff-sans text-xs" style={{ color: coral }}>Non riesco a caricare gli orari. <button onClick={() => setTentativo((x) => x + 1)} className="underline font-medium">Riprova</button></p>;
-  else if (liberi.length === 0) corpo = <p className="ff-sans text-xs" style={{ color: coral }}>Nessun orario libero in questo giorno.</p>;
+  else if (liberi.length === 0) corpo = (<>{pillole}<p className="ff-sans text-xs" style={{ color: coral }}>{altri.length ? "Nessun orario libero per questo orario: togli o sposta gli altri orari." : "Nessun orario libero in questo giorno."}</p></>);
   else {
     const s0 = 0, e0 = 1440;
     const f0 = scalaF(s0), f1 = scalaF(e0);
@@ -483,38 +538,35 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
     const ore = [...new Set([...liberi.map((t) => t.slice(0, 2)), ...(hh ? [hh] : [])])].sort();
     let minuti = hh ? liberi.filter((t) => t.startsWith(hh + ":")).map((t) => t.slice(3)) : [];
     if (mm && !minuti.includes(mm)) minuti = [...minuti, mm].sort();
-    const primoLibero = toMin(liberi[0]);
     const motivo = rosso
-      ? (minOra && cur <= toMin(minOra) ? `La fine deve essere dopo l'inizio (${minOra}). Sposta il cursore più avanti.` : `Occupato: alle ${tStr} non è disponibile. Sposta il cursore su una zona libera.`)
+      ? (minOra && cur <= toMin(minOra) ? "La fine deve essere dopo l'inizio (" + minOra + "). Scegli un orario più avanti." : "Occupato: alle " + tStr + " non è disponibile. Scegli un altro orario.")
       : "";
-    const maxM = 1440 - PASSO;
-    const daX = (clientX) => {
-      const r = pista.current.getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-      const m = scalaInv(f0 + frac * (f1 - f0));
-      const snap = Math.round(m / PASSO) * PASSO;
-      return Math.max(s0, Math.min(maxM, snap));
+    const boxStyle = { ...inputBg, border: rosso ? "1.5px solid " + coral : inputBg.border, backgroundColor: rosso ? "#FBE9E2" : inputBg.backgroundColor, color: rosso ? coral : ink, transition: "color .12s, background-color .12s" };
+    const cambiaOra = (h) => {
+      if (!h) { azzera(); return; }
+      const lib = liberi.filter((t) => t.startsWith(h + ":")).map((t) => t.slice(3));
+      if (lib.length === 0) return;
+      muovi(toMin(h + ":" + (lib.includes(mm) ? mm : lib[0])));
     };
-    const giu = (e) => {
-      if (!pista.current) return;
-      attivo.current = true; setInDrag(true);
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
-      muovi(daX(e.clientX));
+    const vetroAttivo = {
+      background: rosso ? "linear-gradient(180deg, rgba(255,255,255,0.55), rgba(189,84,57,0.30))" : "linear-gradient(180deg, rgba(255,255,255,0.65), rgba(228,200,146,0.38))",
+      backdropFilter: "blur(5px) saturate(170%)", WebkitBackdropFilter: "blur(5px) saturate(170%)",
+      border: "1px solid rgba(255,255,255,0.85)",
+      boxShadow: "0 6px 16px rgba(35,40,31,0.20), 0 1px 3px rgba(35,40,31,0.16), inset 0 1px 0 rgba(255,255,255,0.9), inset 0 0 0 1px " + (rosso ? "rgba(189,84,57,0.45)" : "rgba(180,131,42,0.40)"),
     };
-    const mov = (e) => { if (attivo.current) muovi(daX(e.clientX)); };
-    const su = (e) => {
-      if (!attivo.current) return;
-      attivo.current = false; setInDrag(false);
-      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+    const vetroAltro = {
+      background: "linear-gradient(180deg, rgba(255,255,255,0.50), rgba(180,131,42,0.26))",
+      backdropFilter: "blur(4px) saturate(160%)", WebkitBackdropFilter: "blur(4px) saturate(160%)",
+      border: "1px solid rgba(255,255,255,0.80)",
+      boxShadow: "0 3px 8px rgba(35,40,31,0.14), inset 0 1px 0 rgba(255,255,255,0.85)",
     };
-    const colCur = rosso ? coral : gold;
-    const boxStyle = { ...inputBg, border: rosso ? `1.5px solid ${coral}` : inputBg.border, backgroundColor: rosso ? "#FBE9E2" : inputBg.backgroundColor, color: rosso ? coral : ink, transition: "color .12s, background-color .12s" };
- corpo = (<>
+    corpo = (<>
+      {pillole}
+      <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em", padding: "0 " + (LARG_CURSORE / 2) + "px" }}>{etichettaSlot}</span>
       <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", columnGap: 6, alignItems: "end", padding: "0 " + (LARG_CURSORE / 2) + "px" }}>
         <div>
-          <span className="ff-sans text-[10px] font-semibold uppercase block mb-1" style={{ color: faint, letterSpacing: "0.04em" }}>{etichetta}</span>
           <div className="relative">
-            <select aria-label="Ora" value={hh} onChange={(e) => { const h = e.target.value; if (!h) azzera(); else muovi(toMin(h + ":" + (mm || "00"))); }} className="ff-sans w-full h-10 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
+            <select aria-label="Ora" value={hh} onChange={(e) => cambiaOra(e.target.value)} className="ff-sans w-full h-10 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
               <option value="">--</option>
               {ore.map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
@@ -532,25 +584,25 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
           </div>
         </div>
       </div>
-      <p className="ff-sans text-[11px] mt-2" style={{ color: ink, minHeight: 16, padding: "0 " + (LARG_CURSORE / 2) + "px" }}>{valido ? <>{etichetta} alle <b>{tStr}</b></> : ""}</p>
-      <div onPointerDown={giu} onPointerMove={mov} onPointerUp={su} onPointerCancel={su}
-        style={{ touchAction: "none", cursor: "grab", userSelect: "none", WebkitUserSelect: "none", padding: "9px " + (LARG_CURSORE / 2) + "px 5px" }}>
-        <div ref={pista} className="relative rounded-md" style={{ height: 36, backgroundColor: COL_LIBERO }}>
+      <p className="ff-sans text-[11px] mt-2" style={{ color: ink, minHeight: 16, padding: "0 " + (LARG_CURSORE / 2) + "px" }}>{valido ? <>{nomeRiga} alle <b>{tStr}</b></> : ""}</p>
+      {bottoneAggiungi}
+      <div style={{ padding: "9px " + (LARG_CURSORE / 2) + "px 5px" }}>
+        <div className="relative rounded-md" style={{ height: 36, backgroundColor: COL_LIBERO }}>
           <div className="absolute inset-0 rounded-md overflow-hidden pointer-events-none">
             {blocchi.map(([s, e], i) => (
               <div key={i} className="absolute top-0 bottom-0" style={{ left: pct(s) + "%", width: Math.max(pct(e) - pct(s), 1.4) + "%", background: RIGHE_OCCUPATO }} />
             ))}
           </div>
-          <div className="absolute pointer-events-none flex items-center justify-center" style={{
-            left: pct(cur != null ? cur : primoLibero) + "%", top: 0, bottom: 0, width: LARG_CURSORE, transform: "translateX(-50%)", boxSizing: "border-box",
-            borderRadius: 8, border: "2px " + (cur == null ? "dashed" : "solid") + " " + colCur,
-            backgroundColor: cur == null ? "rgba(180,131,42,0.12)" : rosso ? "rgba(189,84,57,0.60)" : "rgba(180,131,42,0.82)",
-            boxShadow: cur == null ? "none" : "0 2px 8px rgba(35,40,31,0.28)", gap: 3,
-            transition: inDrag ? "none" : "left .18s ease-out, background-color .12s",
-          }}>
-            <span style={{ width: 2, height: 14, borderRadius: 2, backgroundColor: cur == null ? colCur : "rgba(255,255,255,0.85)" }} />
-            <span style={{ width: 2, height: 14, borderRadius: 2, backgroundColor: cur == null ? colCur : "rgba(255,255,255,0.85)" }} />
-          </div>
+          {altri.map((o) => (
+            <div key={o} className="absolute pointer-events-none flex items-center justify-center" style={{ ...vetroAltro, left: pct(toMin(o)) + "%", top: -3, bottom: -3, width: LARG_CURSORE, transform: "translateX(-50%)", boxSizing: "border-box", borderRadius: 10, transition: "left .3s cubic-bezier(0.16,1,0.3,1)" }}>
+              <span className="ff-sans" style={{ fontSize: 11, fontWeight: 700, color: "#5C3F13" }}>{lista.indexOf(o) + 1}</span>
+            </div>
+          ))}
+          {cur != null && (
+            <div className="absolute pointer-events-none flex items-center justify-center" style={{ ...vetroAttivo, left: pct(cur) + "%", top: -3, bottom: -3, width: LARG_CURSORE, transform: "translateX(-50%)", boxSizing: "border-box", borderRadius: 10, transition: "left .3s cubic-bezier(0.16,1,0.3,1)" }}>
+              <span style={{ width: 2, height: "55%", borderRadius: 2, backgroundColor: rosso ? coral : gold, opacity: 0.9 }} />
+            </div>
+          )}
         </div>
       </div>
       <div style={{ padding: "0 " + (LARG_CURSORE / 2) + "px" }}>
@@ -563,11 +615,11 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, mi
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: "repeating-linear-gradient(45deg, #CFC9B4, #CFC9B4 2px, #E8E2D2 2px, #E8E2D2 4px)" }} />occupato</span>
       </p>
       {rosso && <p className="ff-sans text-[11px] mt-2" style={{ color: coral }}>{motivo}</p>}
-      {cur == null && <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>Trascina il cursore sulla striscia, oppure scegli l'ora.</p>}
+      {cur == null && <p className="ff-sans text-[11px] mt-2" style={{ color: faint }}>Scegli ora e minuti: la striscia mostra dove cade il tuo orario.</p>}
     </>);
   }
   return (
-    <div className="esplodi rounded-2xl p-3 mb-2 mt-0.5" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} style={{ backgroundColor: card, boxShadow: shadowMd, border: `1px solid ${goldSoft}` }}>
+    <div className="esplodi rounded-2xl p-3 mb-2 mt-0.5" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} style={{ backgroundColor: card, boxShadow: shadowMd, border: "1px solid " + goldSoft }}>
       <p className="ff-serif text-base mb-2" style={{ color: ink }}>{titolo}</p>
       {sottotitolo && <p className="ff-sans text-base font-bold uppercase -mt-1 mb-2.5" style={{ color: ink, letterSpacing: "0.04em" }}>{sottotitolo}</p>}
       {corpo}
@@ -600,12 +652,11 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
   const [servizio, setServizio] = useState(modifica ? esistente.tipo : null);
   const [data, setData] = useState(modifica && esistente.tipo !== "Pensione" ? esistente.dataRitiro : null);
   const [ora, setOra] = useState(modifica && esistente.tipo !== "Pensione" ? esistente.oraRitiro : null);
-   const [piu, setPiu] = useState(false);
+  const [piu, setPiu] = useState(false);
   const [giorni, setGiorni] = useState([]);
-  const [oraDef, setOraDef] = useState(null);
   const [ore, setOre] = useState({});
+  const [extra, setExtra] = useState({});
   const [giornoAperto, setGiornoAperto] = useState(null);
-  const [modoDef, setModoDef] = useState(false);
   const [liberiG, setLiberiG] = useState({});
   const inVolo = useRef({});
   const [pens, setPens] = useState(modifica && esistente.tipo === "Pensione"
@@ -624,7 +675,7 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
   const ignoraId = esistente ? esistente.id : null;
 
   // Disponibilità del mese (un mese alla volta, dal server)
-  const chiaveMese = servizio ? `${servizio}|${mese.getFullYear()}-${mese.getMonth() + 1}` : null;
+  const chiaveMese = servizio ? servizio + "|" + mese.getFullYear() + "-" + (mese.getMonth() + 1) : null;
   const haCache = chiaveMese ? !!cache[chiaveMese] : false;
   useEffect(() => {
     if (!chiaveMese || !animaleId || haCache) return;
@@ -638,16 +689,15 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
   const riprovaMese = () => setCache((c) => { const n = { ...c }; delete n[chiaveMese]; return n; });
 
   const scegliServizio = (s) => {
- setServizio(s); setData(null); setOra(null); setPens(PENS_VUOTA); setFase("consegna"); setAperto(false);
-    setPiu(false); setGiorni([]); setOraDef(null); setOre({}); setGiornoAperto(null); setModoDef(false);
-
+    setServizio(s); setData(null); setOra(null); setPens(PENS_VUOTA); setFase("consegna"); setAperto(false);
+    setPiu(false); setGiorni([]); setOre({}); setExtra({}); setGiornoAperto(null);
     const d = new Date(); setMese(new Date(d.getFullYear(), d.getMonth(), 1)); setStep(2);
   };
 
-  // Pensione — tocco su un giorno del calendario (stessa logica della demo)
+  // Tocco su un giorno del calendario
   const onPick = (iso) => {
-if (!isPens) {
-       if (piu) {
+    if (!isPens) {
+      if (piu) {
         if (giorni.includes(iso)) {
           setGiornoAperto(giornoAperto === iso ? null : iso);
           return;
@@ -656,11 +706,9 @@ if (!isPens) {
         setGiornoAperto(iso);
         return;
       }
-
-      if (iso === data) { setData(null); setOra(null); } else { setData(iso); setOra(null); }
+      if (iso === data) { setData(null); setOra(null); setExtra({}); } else { setData(iso); setOra(null); setExtra({}); }
       return;
     }
-
     if (fase === "libera") {
       if (iso === pens.da) { setFase("consegna"); setAperto(true); return; }
       if (iso === pens.a) { setFase("ritiro"); setAperto(true); return; }
@@ -690,18 +738,25 @@ if (!isPens) {
   const giornoAttivo = !isPens ? data : (fase === "ritiro" ? pens.a : pens.da);
   const pannelloAperto = isPens ? (aperto && !!giornoAttivo && fase !== "libera") : !!data;
   const pensCompleta = isPens && pens.da && pens.oraDa && pens.a && pens.oraA && DT(pens.a, pens.oraA) > DT(pens.da, pens.oraDa);
-  // ---- Più giorni: orario di ogni giorno, controllo automatico, giorni in rosso ----
-  const oraEff = (g) => (Object.prototype.hasOwnProperty.call(ore, g) ? ore[g] : oraDef);
+
+  // ---- Orari di ogni giorno (anche più orari nello stesso giorno), controllo automatico, giorni in rosso ----
   const elencoGiorni = piu ? [...giorni].sort() : [];
+  const valoriDi = (g) => [piu ? (ore[g] || null) : ora].concat(extra[g] || []);
+  const impostaValori = (g, arr) => {
+    if (piu) setOre((o) => ({ ...o, [g]: arr[0] || null }));
+    else setOra(arr[0] || null);
+    setExtra((x) => { const n = { ...x }; if (arr.length > 1) n[g] = arr.slice(1); else delete n[g]; return n; });
+  };
   const statoGiorno = (g) => {
-    const t = oraEff(g);
-    if (!t) return "senzaOra";
+    const v = valoriDi(g);
+    if (v.some((t) => !t)) return "senzaOra";
     const l = liberiG[servizio + "|" + g];
     if (!l) return "carico";
     if (l.errore) return "errore";
-    return l.liberi.includes(t) ? "ok" : "occupato";
+    return v.every((t) => l.liberi.includes(t)) ? "ok" : "occupato";
   };
-  const rossi = piu ? elencoGiorni.filter((g) => { const s = statoGiorno(g); return s === "occupato" || (s === "senzaOra" && !!oraDef); }) : [];
+  const rossi = piu ? elencoGiorni.filter((g) => statoGiorno(g) === "occupato") : [];
+  const senzaOraG = piu ? elencoGiorni.filter((g) => statoGiorno(g) === "senzaOra") : [];
   const giorniInErrore = piu && elencoGiorni.some((g) => statoGiorno(g) === "errore");
   const giorniInCarico = piu && elencoGiorni.some((g) => statoGiorno(g) === "carico");
   const multiOk = piu && elencoGiorni.length > 0 && elencoGiorni.every((g) => statoGiorno(g) === "ok");
@@ -718,21 +773,20 @@ if (!isPens) {
   }, [piu, giorni, servizio, liberiG]);
 
   const riprovaGiorni = () => setLiberiG((c) => { const n = {}; Object.keys(c).forEach((k) => { if (!c[k].errore) n[k] = c[k]; }); return n; });
-   const senzaOraG = piu ? elencoGiorni.filter((g) => !oraEff(g)) : [];
   const cambiaPiu = (v) => {
     if (v) {
       setPiu(true); setGiorni(data ? [data] : []); setOre(data && ora ? { [data]: ora } : {}); setGiornoAperto(null);
       setData(null); setOra(null);
     } else {
       const p = elencoGiorni[0] || null;
-      setPiu(false); setData(p); setOra(p ? oraEff(p) : null);
+      setPiu(false); setData(p); setOra(p ? (ore[p] || null) : null); setExtra(p && extra[p] ? { [p]: extra[p] } : {});
       setGiorni([]); setOre({}); setGiornoAperto(null);
     }
   };
-  const impostaOraGiorno = (g, v) => { setOre((o) => ({ ...o, [g]: v })); };
   const togliGiorno = (g) => {
     setGiorni((gs) => gs.filter((x) => x !== g));
     setOre((o) => { const n = { ...o }; delete n[g]; return n; });
+    setExtra((x) => { const n = { ...x }; delete n[g]; return n; });
     setGiornoAperto(null);
   };
   const vaiAlGiorno = (g) => {
@@ -743,8 +797,8 @@ if (!isPens) {
   };
   const pannelloMulti = !giornoP ? null : (
     <div id="pannello-multi">
-      <ZonaOrari key={"m-" + giornoP} iso={giornoP} titolo={fmtGiornoLungo(giornoP)} etichetta="Inizio" ora={oraEff(giornoP)}
-        onOra={(v) => impostaOraGiorno(giornoP, v)} carica={() => api.orari(giornoP, servizio, null)} />
+      <ZonaOrari key={"m-" + giornoP} iso={giornoP} titolo={fmtGiornoLungo(giornoP)} etichetta="Inizio" valori={valoriDi(giornoP)} onValori={(a) => impostaValori(giornoP, a)} nomeServizio={servizio}
+        carica={() => api.orari(giornoP, servizio, null)} />
       <div className="flex items-center justify-between gap-3 px-1 mb-3">
         <button type="button" onClick={() => togliGiorno(giornoP)} className="press-down ff-sans text-xs font-semibold px-3.5 h-6 rounded-full" style={{ backgroundColor: "#F3D5CC", color: "#9A3F27", boxShadow: shadowXs }}>Togli giorno</button>
         <button type="button" onClick={() => setGiornoAperto(null)} className="press-down ff-sans text-xs font-semibold px-3.5 h-6 rounded-full" style={{ backgroundColor: "#DDE5D2", color: pine, boxShadow: shadowXs }}>Chiudi</button>
@@ -752,15 +806,19 @@ if (!isPens) {
     </div>
   );
 
+  // ---- Elenco delle richieste da inviare (una per ogni orario) e testo del riepilogo ----
   const dataBase = piu ? (elencoGiorni[0] || null) : data;
-  const oraBase = piu ? (dataBase ? oraEff(dataBase) : null) : ora;
+  const oraBase = dataBase ? (piu ? (ore[dataBase] || null) : ora) : null;
   const prop = isPens
     ? { tipo: servizio, dataRitiro: pens.da, oraRitiro: pens.oraDa, dataRiconsegna: pens.a, oraRiconsegna: pens.oraA }
     : { tipo: servizio, dataRitiro: dataBase, oraRitiro: oraBase, dataRiconsegna: dataBase, oraRiconsegna: null };
-  const testoQuando = (!prop.dataRitiro || (isPens && !prop.dataRiconsegna)) ? "" : (piu ? elencoGiorni.map((g) => fmtGiornoEsteso(g) + " · alle " + oraEff(g)).join("\n") : quandoCl(prop));
+  const coppie = isPens ? [] : (piu ? elencoGiorni : (data ? [data] : [])).reduce((acc, g) => acc.concat(valoriDi(g).filter(Boolean).map((t) => ({ g: g, t: t }))), []).sort((x, y) => (x.g + x.t).localeCompare(y.g + y.t));
+  const usaMulti = !isPens && !modifica && (piu || coppie.length > 1);
+  const unisci = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " e " + a[a.length - 1] : a[0]);
+  const testoMulti = () => { const per = {}; coppie.forEach((c) => { (per[c.g] = per[c.g] || []).push(c.t); }); return Object.keys(per).sort().map((g) => fmtGiornoEsteso(g) + " · alle " + unisci(per[g])).join("\n"); };
+  const testoQuando = (!prop.dataRitiro || (isPens && !prop.dataRiconsegna)) ? "" : (usaMulti ? testoMulti() : quandoCl(prop));
 
-
-  const avantiAbilitato = isPens ? (fase === "ritiro" ? !!pensCompleta : !!pens.oraDa) : !!(data && ora);
+  const avantiAbilitato = isPens ? (fase === "ritiro" ? !!pensCompleta : !!pens.oraDa) : !!(data && valoriDi(data).every(Boolean));
   const avanti = () => {
     if (!isPens) { setStep(3); return; }
     if (fase === "consegna") { setFase("ritiro"); setAperto(!!pens.a); return; }
@@ -770,13 +828,13 @@ if (!isPens) {
     : fase === "consegna" ? (pens.a ? "Ora controlla la fine pensione" : "Ora scegli il giorno di fine pensione")
     : "Tocca «Avanti» per continuare";
 
-   const invia = async () => {
+  const invia = async () => {
     setErrore("");
-    if (piu) {
-      const dupM = elencoGiorni.map((gg) => controllaDoppio({ tipo: servizio, dataRitiro: gg, oraRitiro: oraEff(gg), dataRiconsegna: gg, oraRiconsegna: null }, animaleId, null)).find(Boolean);
+    if (usaMulti) {
+      const dupM = coppie.map((c) => controllaDoppio({ tipo: servizio, dataRitiro: c.g, oraRitiro: c.t, dataRiconsegna: c.g, oraRiconsegna: null }, animaleId, null)).find(Boolean);
       if (dupM) { setDoppio(dupM); return; }
       setInvio(true);
-      const resM = await api.inviaMultiple(animaleId, servizio, elencoGiorni, elencoGiorni.map((g) => oraEff(g)), nota.trim());
+      const resM = await api.inviaMultiple(animaleId, servizio, coppie.map((c) => c.g), coppie.map((c) => c.t), nota.trim());
       setInvio(false);
       if (!resM.ok) { setErrore(resM.errore); return; }
       onInviata();
@@ -796,16 +854,16 @@ if (!isPens) {
   };
 
   const rigaPens = (k, titolo, g, o, abilitata, vuoto) => {
-    const attiva = fase === k && aperto;
+    const attivaR = fase === k && aperto;
     return (
       <button key={k} disabled={!abilitata} onClick={() => apriFase(k, g)} className="w-full text-left rounded-2xl px-3.5 py-2.5 flex items-center gap-3"
-        style={{ backgroundColor: attiva ? "#FFFDF6" : card, border: attiva ? `1.5px solid ${gold}` : "1.5px solid transparent", boxShadow: attiva ? shadowSm : shadowXs, opacity: abilitata ? 1 : 0.5 }}>
+        style={{ backgroundColor: attivaR ? "#FFFDF6" : card, border: attivaR ? "1.5px solid " + gold : "1.5px solid transparent", boxShadow: attivaR ? shadowSm : shadowXs, opacity: abilitata ? 1 : 0.5 }}>
         <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: g && o ? "#DDE5D2" : pensioneBg }}>
           {g && o ? <Check size={15} color={pine} sw={2.5} /> : <Clock size={15} color={pensioneFg} />}
         </span>
         <div className="flex-1 min-w-0">
           <p className="ff-sans text-[11px]" style={{ color: faint }}>{titolo}</p>
-          <p className="ff-sans text-sm font-medium" style={{ color: g ? ink : (abilitata ? gold : faint) }}>{g ? `${fmtGiornoEsteso(g)}${o ? " · alle " + o : " · scegli l'orario"}` : vuoto}</p>
+          <p className="ff-sans text-sm font-medium" style={{ color: g ? ink : (abilitata ? gold : faint) }}>{g ? fmtGiornoEsteso(g) + (o ? " · alle " + o : " · scegli l'orario") : vuoto}</p>
         </div>
         {g && (
           <span className="flex items-center gap-1 shrink-0">
@@ -821,9 +879,8 @@ if (!isPens) {
     return (
       <div className="enter text-center pt-10">
         <div className="w-16 h-16 rounded-full mx-auto mb-5 flex items-center justify-center" style={{ backgroundColor: "#DDE5D2" }}><Check size={30} color={pine} sw={2.5} /></div>
-        <h2 className="ff-serif text-2xl mb-2" style={{ color: ink }}>{controproposta ? "Proposta inviata" : daConfermata ? "Modifica inviata" : modifica ? "Richiesta aggiornata" : (piu && elencoGiorni.length > 1 ? "Richieste inviate" : "Richiesta inviata")}</h2>
-
-        <p className="ff-sans text-sm mb-6 px-4" style={{ color: muted }}>{daConfermata ? `Fino alla risposta di ${GESTORE} resta valida la prenotazione attuale.` : "Non è ancora una prenotazione confermata: ti avviso appena l'ho valutata."}</p>
+        <h2 className="ff-serif text-2xl mb-2" style={{ color: ink }}>{controproposta ? "Proposta inviata" : daConfermata ? "Modifica inviata" : modifica ? "Richiesta aggiornata" : (usaMulti && coppie.length > 1 ? "Richieste inviate" : "Richiesta inviata")}</h2>
+        <p className="ff-sans text-sm mb-6 px-4" style={{ color: muted }}>{daConfermata ? "Fino alla risposta di " + GESTORE + " resta valida la prenotazione attuale." : "Non è ancora una prenotazione confermata: ti avviso appena l'ho valutata."}</p>
         <div className="rounded-2xl p-4 text-left mb-6" style={{ backgroundColor: card, boxShadow: shadowSm }}>
           <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{servizio} · {animale ? animale.nome : ""}</p>
           <p className="ff-sans text-[15px] font-bold mt-0.5" style={{ color: ink }}>{testoQuando}</p>
@@ -883,21 +940,20 @@ if (!isPens) {
             {GESTORE} ti ha proposto:{"\n"}<b>{quandoCl(esistente)}</b>{"\n"}Scegli qui sotto un'alternativa che preferisci.
           </div>
         )}
-            {!modifica && !isPens && (
+        {!modifica && !isPens && (
           <button type="button" onClick={() => cambiaPiu(!piu)} className="w-full rounded-2xl px-3.5 py-2.5 mt-2 flex items-center gap-3 text-left" style={{ backgroundColor: piu ? "#FFFDF6" : card, border: piu ? "1.5px solid " + gold : "1.5px solid transparent", boxShadow: shadowXs }}>
             <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ backgroundColor: piu ? gold : "transparent", border: piu ? "none" : "1.5px solid #C7C2AE" }}>{piu && <Check size={14} color="#2A1C05" sw={3} />}</span>
             <div className="flex-1 min-w-0">
               <p className="ff-sans text-sm font-medium" style={{ color: ink }}>Più giorni</p>
-              <p className="ff-sans text-[11px]" style={{ color: faint }}>Scegli i giorni e l'orario di ognuno</p>            </div>
+              <p className="ff-sans text-[11px]" style={{ color: faint }}>Scegli i giorni e l'orario di ognuno</p>
+            </div>
           </button>
         )}
         <Calendario mese={mese} onMese={setMese} info={info} errore={erroreMese} onRiprova={riprovaMese}
           sel={isPens ? (pannelloAperto ? giornoAttivo : null) : (piu ? giornoP : data)} multi={piu ? giorni : null} rossi={piu ? rossi : null} range={isPens ? { da: pens.da, a: pens.a } : null}
-
           minGiorno={isPens && fase === "ritiro" ? pens.da : null} onPick={onPick}
-        panel={piu ? pannelloMulti : !isPens && data
-
-            ? <ZonaOrari key={data} iso={data} titolo={fmtGiornoLungo(data)} etichetta="Inizio" ora={ora} onOra={setOra} carica={() => api.orari(data, servizio, ignoraId)}
+          panel={piu ? pannelloMulti : !isPens && data
+            ? <ZonaOrari key={data} iso={data} titolo={fmtGiornoLungo(data)} etichetta="Inizio" ora={ora} onOra={setOra} valori={modifica ? undefined : valoriDi(data)} onValori={(a) => impostaValori(data, a)} nomeServizio={modifica ? null : servizio} carica={() => api.orari(data, servizio, ignoraId)}
                 onAvanti={avanti} avantiOn={avantiAbilitato} />
             : isPens && pannelloAperto
               ? (fase === "consegna"
@@ -906,7 +962,7 @@ if (!isPens) {
                   : <ZonaOrari key={"rit-" + pens.a} iso={pens.a} titolo={fmtGiornoLungo(pens.a)} sottotitolo="Fine Pensione" etichetta="Fine" ora={pens.oraA} onOra={(v) => setPens((p) => ({ ...p, oraA: v }))}
                       minOra={pens.a === pens.da ? pens.oraDa : null} carica={() => api.orari(pens.a, "Pensione", ignoraId)} onAvanti={avanti} avantiOn={avantiAbilitato} suggerimento={suggerimentoPens} />)
               : null} />
-         {piu && (
+        {piu && (
           <div className="mt-3">
             <Titolo>Giorni scelti ({giorni.length})</Titolo>
             {giorni.length === 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Tocca un giorno sul calendario e scegli il suo orario.</p>}
@@ -915,7 +971,8 @@ if (!isPens) {
                 const s = statoGiorno(g);
                 const rosso = s === "occupato";
                 const manca = s === "senzaOra";
-                const t = oraEff(g);
+                const ts = valoriDi(g);
+                const t = ts.some(Boolean) ? ts.map((x) => x || "—").join(", ") : "";
                 return (
                   <button key={g} type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-xs rounded-full px-3 py-1.5" style={{ backgroundColor: rosso ? "#FBE9E2" : card, border: rosso ? "1px solid " + coral : (manca ? "1px dashed " + gold : "1px solid transparent"), boxShadow: shadowXs, color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
                 );
@@ -928,8 +985,6 @@ if (!isPens) {
             <BtnOro disabled={!multiOk} onClick={() => setStep(3)}>Avanti</BtnOro>
           </div>
         )}
-
-
         {isPens && (
           <div className="mt-4">
             <Titolo>Riepilogo del soggiorno</Titolo>
@@ -955,14 +1010,13 @@ if (!isPens) {
         <Titolo>Vuoi aggiungere una nota? (facoltativo)</Titolo>
         <textarea value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Es. citofono guasto" className="ff-sans w-full rounded-2xl px-3.5 py-3 mb-5 text-sm" style={{ ...inputBg, minHeight: 80, resize: "vertical" }} />
         {errore && <div className="rounded-xl px-3.5 py-2.5 mb-4 ff-sans text-xs flex items-start gap-2" style={{ backgroundColor: "#F0D2C6", color: coral }}><Warn size={14} className="shrink-0" />{errore}</div>}
-        <BtnOro disabled={invio} onClick={invia}>{invio ? "Invio in corso…" : controproposta ? "Invia la mia proposta" : daConfermata ? "Invia la modifica" : modifica ? "Salva modifiche" : (piu && elencoGiorni.length > 1 ? "Invia " + elencoGiorni.length + " richieste" : "Invia richiesta")}</BtnOro>
-
-        <p className="ff-sans text-[11px] text-center mt-3" style={{ color: faint }}>{daConfermata ? `${GESTORE} dovrà approvare la modifica: fino ad allora resta valida la prenotazione attuale.` : "Riceverai una risposta: la richiesta non è ancora confermata."}</p>
+        <BtnOro disabled={invio} onClick={invia}>{invio ? "Invio in corso…" : controproposta ? "Invia la mia proposta" : daConfermata ? "Invia la modifica" : modifica ? "Salva modifiche" : (usaMulti && coppie.length > 1 ? "Invia " + coppie.length + " richieste" : "Invia richiesta")}</BtnOro>
+        <p className="ff-sans text-[11px] text-center mt-3" style={{ color: faint }}>{daConfermata ? GESTORE + " dovrà approvare la modifica: fino ad allora resta valida la prenotazione attuale." : "Riceverai una risposta: la richiesta non è ancora confermata."}</p>
       </>)}
 
       {doppio && (
         <Modale titolo="Hai già una prenotazione" tono={gold}
-          testo={`Per ${animale ? animale.nome : "questo animale"} hai già una richiesta o una prenotazione per ${fmtGiornoEsteso(doppio.dataRitiro)} alle ${doppio.oraRitiro}. Scegli un orario diverso per inviarne un'altra.`}
+          testo={"Per " + (animale ? animale.nome : "questo animale") + " hai già una richiesta o una prenotazione per " + fmtGiornoEsteso(doppio.dataRitiro) + " alle " + doppio.oraRitiro + ". Scegli un orario diverso per inviarne un'altra."}
           conferma="Cambia orario" annulla="Chiudi"
           onClose={() => setDoppio(null)} onConferma={() => { setDoppio(null); setStep(2); }} />
       )}
@@ -1018,11 +1072,11 @@ function CardNotificheCliente() {
     catch (e) { setMsg(e.message); setStato("errore"); }
   };
   const sotto =
-    stato === "attivo" ? `Ti avviso quando ${GESTORE} risponde alle tue richieste` :
+    stato === "attivo" ? "Ti avviso quando " + GESTORE + " risponde alle tue richieste" :
     stato === "nonSupportato" ? "Non disponibili qui: apri l'app dall'icona sulla Home del telefono" :
     stato === "errore" ? msg :
     stato === "lavoro" ? "Attivazione in corso…" :
-    `Ricevi un avviso quando ${GESTORE} ti risponde`;
+    "Ricevi un avviso quando " + GESTORE + " ti risponde";
   return (
     <button onClick={attiva} disabled={stato === "attivo" || stato === "lavoro" || stato === "nonSupportato" || stato === "verifica"} className="w-full rounded-2xl p-4 mt-6 flex items-center gap-3 text-left" style={{ backgroundColor: card, boxShadow: shadowSm }}>
       <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}>
@@ -1230,9 +1284,9 @@ function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, onApriAnimale, cam
   return (
     <div className="enter">
       <div className="sticky top-0 z-30 -mx-4 px-4 pb-1" style={{ paddingTop: 6, ...sfondoSticky }}>
-        <Testata sopra={fmtGiornoLungo(oggi)} titolo={`Ciao, ${cliente.nome.split(" ")[0]}`} campanella={campanella} compatta />
+        <Testata sopra={fmtGiornoLungo(oggi)} titolo={"Ciao, " + cliente.nome.split(" ")[0]} campanella={campanella} compatta />
         <div className="flex gap-2 mb-3 flex-wrap">
-{mieiAnimali.map((a) => <button key={a.id} onClick={() => onApriAnimale(a.id)} className="ff-sans text-[15px] rounded-full pl-1.5 pr-5 py-1.5 flex items-center gap-3" style={{ backgroundColor: card, boxShadow: shadowXs, color: ink }}><Avatar size={48} foto={a.foto} />{a.nome}</button>)}
+          {mieiAnimali.map((a) => <button key={a.id} onClick={() => onApriAnimale(a.id)} className="ff-sans text-[15px] rounded-full pl-1.5 pr-5 py-1.5 flex items-center gap-3" style={{ backgroundColor: card, boxShadow: shadowXs, color: ink }}><Avatar size={48} foto={a.foto} />{a.nome}</button>)}
         </div>
         <button onClick={onNuova} className="w-full rounded-3xl p-5 text-left flex items-center gap-4" style={{ backgroundColor: pineDeep, boxShadow: shadowMd, backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 42%)" }}>
           <div className="flex-1">
@@ -1242,10 +1296,10 @@ function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, onApriAnimale, cam
           <span className="w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: gold }}><Cal size={20} color="#2A1C05" /></span>
         </button>
         {haRichieste && (
-          <button onClick={onVaiRichieste} className={"w-full rounded-2xl px-4 py-3 mt-3 text-left flex items-center gap-3 " + (nProposte ? "pulsa-card" : "")} style={{ backgroundColor: nProposte ? "#FFF8E8" : card, border: nProposte ? `1.5px solid ${gold}` : "1.5px solid transparent", boxShadow: shadowXs }}>
+          <button onClick={onVaiRichieste} className={"w-full rounded-2xl px-4 py-3 mt-3 text-left flex items-center gap-3 " + (nProposte ? "pulsa-card" : "")} style={{ backgroundColor: nProposte ? "#FFF8E8" : card, border: nProposte ? "1.5px solid " + gold : "1.5px solid transparent", boxShadow: shadowXs }}>
             <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: nProposte ? gold : paperDeep }}><ListI size={16} color={nProposte ? "#2A1C05" : pine} /></span>
             <div className="flex-1">
-              <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{nProposte ? `${nProposte} ${nProposte === 1 ? "proposta" : "proposte"} da rivedere` : `${nAttesa} ${nAttesa === 1 ? "richiesta" : "richieste"} in attesa`}</p>
+              <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{nProposte ? nProposte + " " + (nProposte === 1 ? "proposta" : "proposte") + " da rivedere" : nAttesa + " " + (nAttesa === 1 ? "richiesta" : "richieste") + " in attesa"}</p>
               {nProposte > 0 && <p className="ff-sans text-xs" style={{ color: faint }}>{GESTORE} ti ha risposto</p>}
             </div>
             <Fwd size={16} color={faint} />
@@ -1258,8 +1312,7 @@ function HomeCliente({ dati, onNuova, onVaiRichieste, onEsci, onApriAnimale, cam
           <div className="flex flex-col gap-2">
             {prossimi.map((a) => <CardAppuntamento key={a.id} a={a} nome={nomeAn(a.animaleId)} mostraAnimale={mieiAnimali.length >= 2} />)}
           </div>}
-                <CardNotificheCliente />
-
+        <CardNotificheCliente />
         <button onClick={onEsci} className="ff-sans text-[11px] mt-8 block mx-auto underline" style={{ color: faint }}>Log Out</button>
       </div>
     </div>
@@ -1273,7 +1326,7 @@ function RichiestaCliente({ dati, r, onAccetta, onModifica, onChiediAnnulla }) {
   const [lavoro, setLavoro] = useState(false);
   const an = (dati.animali.find((a) => a.id === r.animaleId) || {}).nome;
   const piuAnimali = dati.animali.length >= 2;
-  const titoloServizio = piuAnimali ? `${r.tipo} · ${an}` : r.tipo;
+  const titoloServizio = piuAnimali ? r.tipo + " · " + an : r.tipo;
   const proposta = r.stato === "proposta";
   const completata = eCompletata(r);
   const statoVis = completata ? "completata" : r.stato;
@@ -1285,7 +1338,7 @@ function RichiestaCliente({ dati, r, onAccetta, onModifica, onChiediAnnulla }) {
   const dataGrassetto = "ff-sans text-[15px] font-bold";
   const dataSecondaria = "ff-sans text-[13px] font-bold";
   return (
-    <div className="rounded-2xl p-3.5" style={{ backgroundColor: proposta ? "#FFF8E8" : card, boxShadow: shadowXs, border: proposta ? `1.5px solid ${gold}` : "1.5px solid transparent", opacity: (r.stato === "annullata" || completata) ? 0.6 : 1 }}>
+    <div className="rounded-2xl p-3.5" style={{ backgroundColor: proposta ? "#FFF8E8" : card, boxShadow: shadowXs, border: proposta ? "1.5px solid " + gold : "1.5px solid transparent", opacity: (r.stato === "annullata" || completata) ? 0.6 : 1 }}>
       <div className="flex items-center justify-between gap-2 mb-1">
         <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{titoloServizio}</p>
         <StatoChip stato={statoVis} pulsa={proposta} />
@@ -1359,10 +1412,10 @@ function RichiesteCliente({ dati, api, onModifica, campanella }) {
   ].filter(([, l]) => l.length > 0);
   const cfg = daAnnullare ? (() => {
     const x = daAnnullare.r, modo = daAnnullare.modo;
-    if (modo === "modifica") return { titolo: "Annullare la modifica?", testo: `Resta valida la prenotazione attuale:\n${quandoCl(x.precedente)}`, conferma: "Sì, annulla la modifica", annulla: "No, mantienila", esegui: () => api.annullaRichiesta(x.id) };
-    if (modo === "prenotazione" && x.precedente) return { titolo: "Annullare la richiesta?", testo: `Verrà annullata anche la prenotazione confermata:\n${quandoCl(x.precedente)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla tutto", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
-    if (modo === "prenotazione") return { titolo: "Annullare la prenotazione?", testo: `${x.tipo}\n${quandoCl(x)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla la prenotazione", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
-    return { titolo: "Annullare la richiesta?", testo: `${x.tipo}\n${quandoCl(x)}\n${GESTORE} verrà avvisata.`, conferma: "Sì, annulla", annulla: "No, tienila", esegui: () => api.annullaRichiesta(x.id) };
+    if (modo === "modifica") return { titolo: "Annullare la modifica?", testo: "Resta valida la prenotazione attuale:\n" + quandoCl(x.precedente), conferma: "Sì, annulla la modifica", annulla: "No, mantienila", esegui: () => api.annullaRichiesta(x.id) };
+    if (modo === "prenotazione" && x.precedente) return { titolo: "Annullare la richiesta?", testo: "Verrà annullata anche la prenotazione confermata:\n" + quandoCl(x.precedente) + "\n" + GESTORE + " verrà avvisata.", conferma: "Sì, annulla tutto", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
+    if (modo === "prenotazione") return { titolo: "Annullare la prenotazione?", testo: x.tipo + "\n" + quandoCl(x) + "\n" + GESTORE + " verrà avvisata.", conferma: "Sì, annulla la prenotazione", annulla: "No, tienila", esegui: () => api.annullaPrenotazione(x.id) };
+    return { titolo: "Annullare la richiesta?", testo: x.tipo + "\n" + quandoCl(x) + "\n" + GESTORE + " verrà avvisata.", conferma: "Sì, annulla", annulla: "No, tienila", esegui: () => api.annullaRichiesta(x.id) };
   })() : null;
   const esegui = async () => {
     const c = cfg; setDaAnnullare(null); setErrore("");
@@ -1408,13 +1461,12 @@ function BarraCliente({ pagina, onPagina, badge, inCorso }) {
       <div className="relative">
         <span className="rounded-full flex items-center justify-center" style={{ width: 44, height: 44, backgroundColor: pagina === k ? pine : "transparent", boxShadow: pagina === k ? shadowMd : "none" }}><I size={20} color={pagina === k ? paper : "#4B5142"} /></span>
         {b > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full ff-sans text-[10px] font-semibold flex items-center justify-center px-1" style={{ backgroundColor: coral, color: "#fff" }}>{b}</span>}
-        {punto && <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: gold, border: `1.5px solid ${paper}` }} />}
+        {punto && <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: gold, border: "1.5px solid " + paper }} />}
       </div>
     </button>
   );
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingTop: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))", paddingBottom: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))"
- }}>
+    <div className="fixed bottom-0 left-0 right-0 z-30" style={{ backgroundColor: "rgba(242,238,228,0.80)", backdropFilter: "blur(20px) saturate(170%)", WebkitBackdropFilter: "blur(20px) saturate(170%)", boxShadow: "0 -0.5px 0 rgba(35,40,31,0.10), 0 -8px 32px rgba(35,40,31,0.08)", paddingTop: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))", paddingBottom: "max(0px, calc((env(safe-area-inset-bottom) - 14px) / 2))" }}>
       <div className="max-w-md mx-auto flex items-center" style={{ height: 56 }}>
         {voce("home", HomeI, "Home", 0, inCorso && pagina !== "home")}
         {voce("richieste", ListI, "Richieste", badge, false)}
@@ -1431,7 +1483,7 @@ function App() {
   const [prenotando, setPrenotando] = useState(null);   // { esistente?, origine?, inviata? } oppure null
   const [toast, setToast] = useState(null);
   const [confermaEsci, setConfermaEsci] = useState(false);
-    const [animaleAperto, setAnimaleAperto] = useState(null);
+  const [animaleAperto, setAnimaleAperto] = useState(null);
 
   const viste = useRef(null);
 
@@ -1476,8 +1528,7 @@ function App() {
     return { ok: true };
   };
   const api = {
-        inviaMultiple: (animaleId, tipo, giorni, ore, nota) => chiama("invia_richieste_multiple", { p_animale: animaleId, p_tipo: tipo, p_giorni: giorni, p_ore: ore, p_nota: nota || "" }),
-
+    inviaMultiple: (animaleId, tipo, giorni, ore, nota) => chiama("invia_richieste_multiple", { p_animale: animaleId, p_tipo: tipo, p_giorni: giorni, p_ore: ore, p_nota: nota || "" }),
     accettaProposta: (id) => chiama("accetta_proposta", { p_id: id }),
     annullaRichiesta: (id) => chiama("annulla_richiesta", { p_id: id }),
     annullaPrenotazione: (id) => chiama("annulla_prenotazione", { p_id: id }),
@@ -1559,20 +1610,19 @@ function App() {
           </div>
         )}
         {pagina === "home" && !prenotando && (
-<HomeCliente dati={dati} onNuova={() => setPrenotando({})} onVaiRichieste={() => setPagina("richieste")} onEsci={() => setConfermaEsci(true)} onApriAnimale={setAnimaleAperto} campanella={camp} />
+          <HomeCliente dati={dati} onNuova={() => setPrenotando({})} onVaiRichieste={() => setPagina("richieste")} onEsci={() => setConfermaEsci(true)} onApriAnimale={setAnimaleAperto} campanella={camp} />
         )}
         {pagina === "richieste" && (
           <RichiesteCliente dati={dati} api={api} onModifica={(r) => { setPagina("home"); setPrenotando({ esistente: r, origine: "richieste" }); }} campanella={camp} />
         )}
       </div>
       <BarraCliente pagina={pagina} onPagina={vaiPagina} badge={nProposte} inCorso={!!prenotando && !prenotando.inviata} />
-        {animaleAperto && dati.animali.find((x) => x.id === animaleAperto) && (
+      {animaleAperto && dati.animali.find((x) => x.id === animaleAperto) && (
         <SchedaAnimale key={animaleAperto} animale={dati.animali.find((x) => x.id === animaleAperto)} onClose={() => setAnimaleAperto(null)} onSalvato={carica} />
       )}
-
       {confermaEsci && (
         <Modale titolo="Uscire da questo telefono?" tono={coral}
-          testo={`Per rientrare servirà un nuovo codice d'invito da ${GESTORE}.`}
+          testo={"Per rientrare servirà un nuovo codice d'invito da " + GESTORE + "."}
           conferma="Sì, esci" annulla="No, resta" onClose={() => setConfermaEsci(false)}
           onConferma={async () => { setConfermaEsci(false); await disattivaPush(); await sb.auth.signOut({ scope: "local" }); }} />
       )}
