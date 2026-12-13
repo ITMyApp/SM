@@ -646,33 +646,28 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, va
   );
 }
 // Riepilogo con più orari nello stesso giorno: il giorno compare una volta sola,
-// gli orari vanno uno sotto l'altro, ognuno con il suo puntino numerato, tutti incolonnati.
+// gli orari vanno uno sotto l'altro. Il "·" nero e l'orario restano incolonnati sotto quelli della prima riga.
 const RiepilogoOrari = ({ coppie }) => {
   const per = {};
   coppie.forEach((c) => { (per[c.g] = per[c.g] || []).push(c.t); });
-  const riga = { lineHeight: "23px", minHeight: 23 };
+  const riga = { lineHeight: "23px" };
   return (
     <div className="mt-2 ff-sans text-[15px] font-bold" style={{ color: ink }}>
-      {Object.keys(per).sort().map((g) => {
-        const ts = per[g];
-        return (
-          <div key={g} className="flex items-start gap-1.5 mb-1.5 last:mb-0">
-            <span className="min-w-0" style={riga}>{fmtGiornoEsteso(g)} · alle</span>
-            <div className="flex flex-col shrink-0">
-              {ts.map((t, i) => (
-                <span key={t} className="flex items-center gap-1.5" style={riga}>
-                  {ts.length > 1 && <span className="w-[17px] h-[17px] rounded-full flex items-center justify-center shrink-0 text-[10px] font-semibold" style={{ backgroundColor: goldSoft, color: "#5C3F13" }}>{i + 1}</span>}
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+      {Object.keys(per).sort().map((g) => (
+        <div key={g} className="mb-1.5 last:mb-0" style={{ display: "grid", gridTemplateColumns: "auto auto auto auto", justifyContent: "start", columnGap: 6 }}>
+          {per[g].map((t, i) => (
+            <React.Fragment key={t}>
+              <span style={riga}>{i === 0 ? fmtGiornoEsteso(g) : ""}</span>
+              <span style={riga}>·</span>
+              <span style={riga}>{i === 0 ? "alle" : ""}</span>
+              <span style={riga}>{t}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      ))}
     </div>
   );
 };
-
 // ================= Prenotazione guidata (nuova / modifica / controproposta) =================
 const PENS_VUOTA = { da: null, oraDa: null, a: null, oraA: null };
 
