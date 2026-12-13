@@ -645,8 +645,8 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, va
     </div>
   );
 }
-// Riepilogo con più orari nello stesso giorno: il giorno compare una volta sola,
-// gli orari vanno uno sotto l'altro. Il "·" nero e l'orario restano incolonnati sotto quelli della prima riga.
+// Riepilogo con più orari nello stesso giorno: il giorno compare una volta sola (prima riga),
+// ogni orario ha il suo "· alle", tutti incolonnati.
 const RiepilogoOrari = ({ coppie }) => {
   const per = {};
   coppie.forEach((c) => { (per[c.g] = per[c.g] || []).push(c.t); });
@@ -659,7 +659,7 @@ const RiepilogoOrari = ({ coppie }) => {
             <React.Fragment key={t}>
               <span style={riga}>{i === 0 ? fmtGiornoEsteso(g) : ""}</span>
               <span style={riga}>·</span>
-              <span style={riga}>{i === 0 ? "alle" : ""}</span>
+              <span style={riga}>alle</span>
               <span style={riga}>{t}</span>
             </React.Fragment>
           ))}
