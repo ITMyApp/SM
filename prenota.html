@@ -645,6 +645,33 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, va
     </div>
   );
 }
+// Riepilogo con più orari nello stesso giorno: il giorno compare una volta sola,
+// gli orari vanno uno sotto l'altro, ognuno con il suo puntino numerato, tutti incolonnati.
+const RiepilogoOrari = ({ coppie }) => {
+  const per = {};
+  coppie.forEach((c) => { (per[c.g] = per[c.g] || []).push(c.t); });
+  const riga = { lineHeight: "23px", minHeight: 23 };
+  return (
+    <div className="mt-2 ff-sans text-[15px] font-bold" style={{ color: ink }}>
+      {Object.keys(per).sort().map((g) => {
+        const ts = per[g];
+        return (
+          <div key={g} className="flex items-start gap-1.5 mb-1.5 last:mb-0">
+            <span className="min-w-0" style={riga}>{fmtGiornoEsteso(g)} · alle</span>
+            <div className="flex flex-col shrink-0">
+              {ts.map((t, i) => (
+                <span key={t} className="flex items-center gap-1.5" style={riga}>
+                  {ts.length > 1 && <span className="w-[17px] h-[17px] rounded-full flex items-center justify-center shrink-0 text-[10px] font-semibold" style={{ backgroundColor: goldSoft, color: "#5C3F13" }}>{i + 1}</span>}
+                  {t}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 // ================= Prenotazione guidata (nuova / modifica / controproposta) =================
 const PENS_VUOTA = { da: null, oraDa: null, a: null, oraA: null };
@@ -840,7 +867,7 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
   const unisci = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " e " + a[a.length - 1] : a[0]);
   const testoMulti = () => { const per = {}; coppie.forEach((c) => { (per[c.g] = per[c.g] || []).push(c.t); }); return Object.keys(per).sort().map((g) => fmtGiornoEsteso(g) + " · alle " + unisci(per[g])).join("\n"); };
   const testoQuando = (!prop.dataRitiro || (isPens && !prop.dataRiconsegna)) ? "" : (usaMulti ? testoMulti() : quandoCl(prop));
-
+const haPiuOrari = usaMulti && coppie.some((c) => coppie.filter((d) => d.g === c.g).length > 1);
   const avantiAbilitato = isPens ? (fase === "ritiro" ? !!pensCompleta : !!pens.oraDa) : !!(data && valoriDi(data).every(Boolean));
   const avanti = () => {
     if (!isPens) { setStep(3); return; }
@@ -912,7 +939,7 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
         <p className="ff-sans text-sm mb-6 px-4" style={{ color: muted }}>{daConfermata ? "Fino alla risposta di " + GESTORE + " resta valida la prenotazione attuale." : "Non è ancora una prenotazione confermata: ti avviso appena l'ho valutata."}</p>
         <div className="rounded-2xl p-4 text-left mb-6" style={{ backgroundColor: card, boxShadow: shadowSm }}>
           <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{servizio} · {animale ? animale.nome : ""}</p>
-          <p className="ff-sans text-[15px] font-bold mt-0.5" style={{ color: ink }}>{testoQuando}</p>
+          {haPiuOrari ? <RiepilogoOrari coppie={coppie} /> : <p className="ff-sans text-[15px] font-bold mt-0.5" style={{ color: ink }}>{testoQuando}</p>}
         </div>
         <div className="flex gap-2.5">
           <div className="flex-1"><BtnOro onClick={() => onChiudi(true)}>Vai alle mie richieste</BtnOro></div>
@@ -1055,13 +1082,18 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
         <Titolo>Riepilogo</Titolo>
         <div className="rounded-2xl p-4 mb-5" style={{ backgroundColor: card, boxShadow: shadowSm }}>
           <p className="ff-sans text-sm font-medium" style={{ color: ink }}>{servizio} · {animale.nome}</p>
-          <p className="ff-sans text-[15px] font-bold mt-2" style={{ color: ink, lineHeight: 1.55 }}>{testoQuando}</p>
+          {haPiuOrari
+            ? <RiepilogoOrari coppie={coppie} />
+            : <p className="ff-sans text-[15px] font-bold mt-2" style={{ color: ink, lineHeight: 1.55 }}>{testoQuando}</p>}
+
           {!isPens && cliente.indirizzo && <p className="ff-sans text-xs mt-2.5 flex items-center gap-1" style={{ color: faint }}><Pin size={12} />{cliente.indirizzo}</p>}
         </div>
         <Titolo>Vuoi aggiungere una nota? (facoltativo)</Titolo>
         <textarea value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Es. citofono guasto" className="ff-sans w-full rounded-2xl px-3.5 py-3 mb-5 text-sm" style={{ ...inputBg, minHeight: 80, resize: "vertical" }} />
-        {errore && <div className="rounded-xl px-3.5 py-2.5 mb-4 ff-sans text-xs flex items-start gap-2" style={{ backgroundColor: "#F0D2C6", color: coral }}><Warn size={14} className="shrink-0" />{errore}</div>}
-        <BtnOro disabled={invio} onClick={invia}>{invio ? "Invio in corso…" : controproposta ? "Invia la mia proposta" : daConfermata ? "Invia la modifica" : modifica ? "Salva modifiche" : (usaMulti && coppie.length > 1 ? "Invia " + coppie.length + " richieste" : "Invia richiesta")}</BtnOro>
+      <div className="sticky z-20 -mx-4 px-4 pt-2 pb-2" style={{ bottom: "calc(60px + max(0px, calc(env(safe-area-inset-bottom) - 14px)))", ...sfondoSticky }}>
+          {errore && <div className="rounded-xl px-3.5 py-2.5 mb-2 ff-sans text-xs flex items-start gap-2" style={{ backgroundColor: "#F0D2C6", color: coral }}><Warn size={14} className="shrink-0" />{errore}</div>}
+          <BtnOro disabled={invio} onClick={invia}>{invio ? "Invio in corso…" : controproposta ? "Invia la mia proposta" : daConfermata ? "Invia la modifica" : modifica ? "Salva modifiche" : (usaMulti && coppie.length > 1 ? "Invia " + coppie.length + " richieste" : "Invia richiesta")}</BtnOro>
+        </div>
         <p className="ff-sans text-[11px] text-center mt-3" style={{ color: faint }}>{daConfermata ? GESTORE + " dovrà approvare la modifica: fino ad allora resta valida la prenotazione attuale." : "Riceverai una risposta: la richiesta non è ancora confermata."}</p>
       </>)}
 
