@@ -33,6 +33,8 @@
   .press-cell:active:not(:disabled) { transform: scale(.85); }
   .press-down { transition: transform .1s cubic-bezier(0.4,0,0.2,1), box-shadow .1s cubic-bezier(0.4,0,0.2,1); }
   .press-down:active:not(:disabled) { transform: scale(0.95); box-shadow: inset 0 2px 4px rgba(0,0,0,0.12) !important; }
+  /* Altezza massima dei pannelli a scheda: usa lo schermo realmente visibile (dvh) meno i margini di sicurezza */
+  .sheet-max { max-height: 92vh; max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   @keyframes fadeInUp { from { opacity:0; transform: translateY(8px);} to {opacity:1; transform: translateY(0);} }
   @keyframes slideDown { from { opacity:0; transform: translateY(-14px);} to {opacity:1; transform: translateY(0);} }
   @keyframes esplodi { from { opacity:0; transform: scaleY(0.86); } to { opacity:1; transform: scaleY(1); } }
@@ -171,6 +173,7 @@ const Warn = (p) => <Ico {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2
 const Bell = (p) => <Ico {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></Ico>;
 const Pencil = (p) => <Ico {...p}><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></Ico>;
 const Chevron = (p) => <Ico {...p}><path d="m6 9 6 6 6-6" /></Ico>;
+const Pill = (p) => <Ico {...p}><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" /><path d="m8.5 8.5 7 7" /></Ico>;
 const iconaServizio = (t) => t === "Pensione" ? HomeI : t === "Visita domiciliare" ? Pin : Foot;
 
 // ================= Piccoli componenti =================
@@ -430,7 +433,7 @@ const PASSO = 5;
 const scalaF = (m) => m <= NOTTE_FINE ? (m / NOTTE_FINE) * NOTTE_PCT : NOTTE_PCT + ((m - NOTTE_FINE) / (1440 - NOTTE_FINE)) * (100 - NOTTE_PCT);
 const TICKS_ORE = [0, 360, 540, 720, 900, 1080, 1260, 1440];
 const GAP_SLOT = 45;
-const ORA_INIZIO_GIORNO = "07";   // la tendina delle ore si apre vicino alle 07; salendo si va alla notte
+const ORA_SEPARATORE = "12";   // nella tendina delle ore il "--" sta subito dopo questa ora (12): sopra 00…12, sotto 13…23
 const ORD = ["prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava", "nona", "decima"];
 const ordinale = (i) => (i < ORD.length ? ORD[i] : (i + 1) + "ª");
 const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -568,9 +571,9 @@ function ZonaOrari({ carica, titolo, sottotitolo, etichetta, iso, ora, onOra, va
         <div>
           <div className="relative">
             <select aria-label="Ora" value={hh} onChange={(e) => cambiaOra(e.target.value)} className="ff-sans w-full h-10 rounded-xl pl-2 pr-6 text-lg" style={boxStyle}>
-              {ore.filter((h) => h < ORA_INIZIO_GIORNO).map((h) => <option key={h} value={h}>{h}</option>)}
+              {ore.filter((h) => h <= ORA_SEPARATORE).map((h) => <option key={h} value={h}>{h}</option>)}
               <option value="">--</option>
-              {ore.filter((h) => h >= ORA_INIZIO_GIORNO).map((h) => <option key={h} value={h}>{h}</option>)}
+              {ore.filter((h) => h > ORA_SEPARATORE).map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
             <Chevron size={14} color={rosso ? coral : faint} style={{ position: "absolute", right: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
           </div>
@@ -848,7 +851,7 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
     : fase === "consegna" ? (pens.a ? "Ora controlla la fine pensione" : "Ora scegli il giorno di fine pensione")
     : "Tocca «Avanti» per continuare";
 
-  // Avviso breve per la barra fissa dei giorni scelti
+  // Avviso breve per la barra fissa dei giorni scelti (visibile solo con il pannello del giorno aperto)
   const msgBarra = !piu ? "" :
     senzaOraG.length > 0 ? (senzaOraG.length === 1 ? "Manca l'orario: " : "Mancano gli orari: ") + senzaOraG.map((g) => fmtGiornoCorto(g)).join(", ") :
     rossi.length > 0 ? (rossi.length === 1 ? "1 giorno non è libero all'orario scelto" : rossi.length + " giorni non sono liberi all'orario scelto") :
@@ -986,30 +989,22 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
         {!isPens && !piu && !!data && chiusoS && avantiAbilitato && (
           <div className="mt-3 enter"><BtnOro onClick={avanti}>Avanti</BtnOro></div>
         )}
-        {piu && giorni.length > 0 && (<>
+        {/* Più giorni, pannello del giorno APERTO: barra piccola fissa in basso con i giorni scelti e gli avvisi */}
+        {piu && giornoP && (<>
           <div className="h-24" />
-          {/* Barra fissa in basso (sopra Home/Richieste): giorni scelti e avvisi */}
           <div className="fixed left-0 right-0 z-40 px-3 pointer-events-none" style={{ bottom: "calc(64px + max(0px, calc(env(safe-area-inset-bottom) - 14px)))" }}>
             <div className="max-w-md mx-auto rounded-2xl px-2.5 py-2 pointer-events-auto" style={{ backgroundColor: "rgba(251,250,245,0.90)", backdropFilter: "blur(16px) saturate(170%)", WebkitBackdropFilter: "blur(16px) saturate(170%)", boxShadow: shadowMd, border: "1px solid rgba(35,40,31,0.06)" }}>
-              <div className="flex items-center gap-2">
-                <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto" style={{ WebkitOverflowScrolling: "touch" }}>
-                  {elencoGiorni.map((g) => {
-                    const s = statoGiorno(g);
-                    const rosso = s === "occupato";
-                    const manca = s === "senzaOra";
-                    const ts = valoriDi(g);
-                    const t = ts.some(Boolean) ? ts.map((x) => x || "—").join(", ") : "";
-                    return (
-                      <button key={g} type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-[11px] rounded-full px-2.5 py-1 shrink-0 whitespace-nowrap" style={{ backgroundColor: rosso ? "#FBE9E2" : (g === giornoP ? "#FFF8E8" : "#F2EFE6"), border: rosso ? "1px solid " + coral : (manca ? "1px dashed " + gold : (g === giornoP ? "1px solid " + gold : "1px solid transparent")), color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
-                    );
-                  })}
-                </div>
-                {!giornoP && (
-                  <button type="button" disabled={!multiOk} onClick={() => setStep(3)} className="press-down ff-sans text-xs font-semibold pl-3.5 pr-2.5 h-8 rounded-full flex items-center gap-1 shrink-0"
-                    style={{ backgroundColor: gold, color: "#2A1C05", boxShadow: multiOk ? shadowGoldGlow : shadowXs, opacity: multiOk ? 1 : 0.45 }}>
-                    Avanti <Fwd size={14} color="#2A1C05" />
-                  </button>
-                )}
+              <div className="flex gap-1.5 overflow-x-auto" style={{ WebkitOverflowScrolling: "touch" }}>
+                {elencoGiorni.map((g) => {
+                  const s = statoGiorno(g);
+                  const rosso = s === "occupato";
+                  const manca = s === "senzaOra";
+                  const ts = valoriDi(g);
+                  const t = ts.some(Boolean) ? ts.map((x) => x || "—").join(", ") : "";
+                  return (
+                    <button key={g} type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-[11px] rounded-full px-2.5 py-1 shrink-0 whitespace-nowrap" style={{ backgroundColor: rosso ? "#FBE9E2" : (g === giornoP ? "#FFF8E8" : "#F2EFE6"), border: rosso ? "1px solid " + coral : (manca ? "1px dashed " + gold : (g === giornoP ? "1px solid " + gold : "1px solid transparent")), color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
+                  );
+                })}
               </div>
               {giorniInErrore
                 ? <p className="ff-sans text-[10.5px] mt-1.5 px-1" style={{ color: coral }}>Non riesco a controllare alcuni giorni. <button type="button" onClick={riprovaGiorni} className="underline font-medium">Riprova</button></p>
@@ -1017,6 +1012,30 @@ function Prenota({ api, dati, esistente, onChiudi, onHome, onInviata, controllaD
             </div>
           </div>
         </>)}
+        {/* Più giorni, pannello CHIUSO: sezione "Giorni scelti" sotto il calendario con il grande "Avanti" */}
+        {piu && !giornoP && (
+          <div className="mt-3">
+            <Titolo>Giorni scelti ({giorni.length})</Titolo>
+            {giorni.length === 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Tocca un giorno sul calendario e scegli il suo orario.</p>}
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {elencoGiorni.map((g) => {
+                const s = statoGiorno(g);
+                const rosso = s === "occupato";
+                const manca = s === "senzaOra";
+                const ts = valoriDi(g);
+                const t = ts.some(Boolean) ? ts.map((x) => x || "—").join(", ") : "";
+                return (
+                  <button key={g} type="button" onClick={() => vaiAlGiorno(g)} className="ff-sans text-xs rounded-full px-3 py-1.5" style={{ backgroundColor: rosso ? "#FBE9E2" : card, border: rosso ? "1px solid " + coral : (manca ? "1px dashed " + gold : "1px solid transparent"), boxShadow: shadowXs, color: rosso ? coral : ink }}>{fmtGiornoCorto(g)}{t ? " · " + t : ""}</button>
+                );
+              })}
+            </div>
+            {senzaOraG.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: "#8A6A1A" }}>{senzaOraG.length === 1 ? "Manca l'orario per: " : "Mancano gli orari per: "}{senzaOraG.map((g) => fmtGiornoCorto(g)).join(", ")}. Tocca il giorno per sceglierlo.</p>}
+            {rossi.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>{rossi.length === 1 ? "1 giorno non è libero" : rossi.length + " giorni non sono liberi"} all'orario scelto (in rosso). Toccali e scegli un altro orario.</p>}
+            {giorniInErrore && <p className="ff-sans text-xs mb-3" style={{ color: coral }}>Non riesco a controllare alcuni giorni. <button type="button" onClick={riprovaGiorni} className="underline font-medium">Riprova</button></p>}
+            {giorniInCarico && !giorniInErrore && rossi.length === 0 && senzaOraG.length === 0 && giorni.length > 0 && <p className="ff-sans text-xs mb-3" style={{ color: faint }}>Controllo la disponibilità dei giorni…</p>}
+            <BtnOro disabled={!multiOk} onClick={() => setStep(3)}>Avanti</BtnOro>
+          </div>
+        )}
         {isPens && (
           <div className="mt-4">
             <Titolo>Riepilogo del soggiorno</Titolo>
@@ -1121,7 +1140,9 @@ function CardNotificheCliente() {
     </button>
   );
 }
-// ================= Scheda animale (modificabile dal cliente, foto di sola lettura) =================
+// ================= Scheda animale =================
+//  - SchedaAnimale: vista in sola lettura (stessa disposizione di "Clienti" nel gestionale)
+//  - ModificaAnimale: il pannello di modifica, si apre solo dal pulsante "Modifica" della scheda
 const TEMPERAMENTI_PRESET = ["Energico", "Molto energico", "Tranquillo", "Timido con estranei", "Affettuoso", "Giocoso", "Ansioso", "Aggressivo con sconosciuti", "Ottimo con altri cani", "Ottimo con i gatti", "Tira al guinzaglio", "Goloso", "Abbaia molto", "Pauroso dei rumori forti", "Territoriale", "Indipendente", "Protettivo", "Docile"];
 const Trash = (p) => <Ico {...p}><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></Ico>;
 const Campo = ({ label, children }) => (
@@ -1130,6 +1151,51 @@ const Campo = ({ label, children }) => (
     {children}
   </label>
 );
+const fmtEtaScheda = (eta) => { if (!eta) return ""; return /^\d+$/.test(String(eta).trim()) ? eta + " anni" : eta; };
+
+function SchedaAnimale({ animale, onClose, onModifica }) {
+  const a = animale;
+  const sottotitolo = [a.razza, a.taglia ? "Taglia " + a.taglia : "", fmtEtaScheda(a.eta)].filter(Boolean).join(" · ");
+  const allergie = (!a.allergie || a.allergie === "nessuna nota") ? "" : a.allergie;
+  const farmaci = (a.farmaci || []).filter((x) => x && x.nome);
+  const carattere = a.temperamento || [];
+  return (
+    <InBody>
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-3" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
+        <div className="ff-sans w-full max-w-md rounded-[28px] enter flex flex-col overflow-hidden sheet-max" style={{ backgroundColor: card, boxShadow: shadowLg }}>
+          <div className="p-5 overflow-y-auto min-h-0" style={{ WebkitOverflowScrolling: "touch" }}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <Avatar foto={a.foto} size={52} />
+                <div className="min-w-0">
+                  <h2 className="ff-serif text-xl" style={{ color: ink }}>{a.nome}</h2>
+                  <p className="ff-sans text-xs" style={{ color: muted, overflowWrap: "break-word" }}>{a.specie === "cane" ? "Cane" : "Gatto"} {a.sesso === "F" ? "Femmina" : "Maschio"}{sottotitolo ? " · " + sottotitolo : ""}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button onClick={onModifica} className="ff-sans text-xs flex items-center gap-1 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: "#F2EFE6", color: gold }}><Pencil size={12} /> Modifica</button>
+                <button onClick={onClose} aria-label="Chiudi la scheda" className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: "#F2EFE6" }}><XIcon size={16} color={faint} /></button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {carattere.map((t, i) => <Chip key={i} bg="#E4E7DB" fg={pine}>{t}</Chip>)}
+              {allergie && <Chip bg="#F0D2C6" fg={coral}>allergia: {allergie}</Chip>}
+              {carattere.length === 0 && !allergie && <p className="ff-sans text-xs" style={{ color: faint }}>Nessun carattere o allergia indicati.</p>}
+            </div>
+
+            <div>
+              <p className="ff-sans text-xs font-medium mb-1.5 flex items-center gap-1.5" style={{ color: muted }}><Pill size={12} /> Farmaci</p>
+              {farmaci.length === 0
+                ? <p className="ff-sans text-xs" style={{ color: faint }}>Nessuno</p>
+                : farmaci.map((f, i) => <p key={i} className="ff-sans text-xs" style={{ color: ink }}>{f.nome}{f.orario ? " — " + f.orario : ""}</p>)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </InBody>
+  );
+}
 
 // ---- Orario del farmaco: sempre "HH:MM" a due cifre (come lo vuole l'agenda del gestionale) ----
 const MIN_FARMACO = ["00","05","10","15","20","25","30","35","40","45","50","55"];
@@ -1154,9 +1220,9 @@ function OraFarmaco({ value, onChange }) {
   return (
     <div className="flex items-center gap-1 shrink-0">
       <select aria-label="Ora del farmaco" value={hh} onChange={(e) => emetti(e.target.value, e.target.value ? (mm || "00") : mm)} className="ff-sans text-sm" style={st}>
-        {ORE_24.filter((x) => x < ORA_INIZIO_GIORNO).map((x) => <option key={x} value={x}>{x}</option>)}
+        {ORE_24.filter((x) => x <= ORA_SEPARATORE).map((x) => <option key={x} value={x}>{x}</option>)}
         <option value="">--</option>
-        {ORE_24.filter((x) => x >= ORA_INIZIO_GIORNO).map((x) => <option key={x} value={x}>{x}</option>)}
+        {ORE_24.filter((x) => x > ORA_SEPARATORE).map((x) => <option key={x} value={x}>{x}</option>)}
       </select>
       <span className="ff-sans text-sm font-semibold" style={{ color: ink }}>:</span>
       <select aria-label="Minuti del farmaco" value={mm} onChange={(e) => emetti(hh, e.target.value)} className="ff-sans text-sm" style={st}>
@@ -1167,7 +1233,7 @@ function OraFarmaco({ value, onChange }) {
   );
 }
 
-function SchedaAnimale({ animale, onClose, onSalvato }) {
+function ModificaAnimale({ animale, onClose, onSalvato }) {
   const [f, setF] = useState(function () {
     var al = animale.allergie;
     return {
@@ -1216,13 +1282,13 @@ function SchedaAnimale({ animale, onClose, onSalvato }) {
   );
   return (
     <InBody>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-3" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
-        <div className="ff-sans w-full max-w-md rounded-[28px] enter flex flex-col overflow-hidden" style={{ backgroundColor: card, boxShadow: shadowLg, maxHeight: "92vh" }}>
+      <div className="fixed inset-0 z-[70] flex items-center justify-center p-3" style={{ backgroundColor: "rgba(20,24,17,0.55)", backdropFilter: "blur(6px) saturate(140%)", WebkitBackdropFilter: "blur(6px) saturate(140%)" }}>
+        <div className="ff-sans w-full max-w-md rounded-[28px] enter flex flex-col overflow-hidden sheet-max" style={{ backgroundColor: card, boxShadow: shadowLg }}>
           {/* Testata fissa */}
           <div className="flex items-center gap-3 px-5 pt-4 pb-3 shrink-0" style={{ borderBottom: "1px solid #ECE7D8" }}>
             <Avatar size={44} foto={animale.foto} />
             <h3 className="ff-serif text-xl flex-1 min-w-0 truncate" style={{ color: ink }}>Scheda di {animale.nome}</h3>
-            <button onClick={onClose} aria-label="Chiudi la scheda" className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}><XIcon size={16} color={faint} /></button>
+            <button onClick={onClose} aria-label="Chiudi la modifica" className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "#F2EFE6" }}><XIcon size={16} color={faint} /></button>
           </div>
           {/* Campi che scorrono */}
           <div className="px-5 pt-4 pb-3 overflow-y-auto flex-1 min-h-0" style={{ WebkitOverflowScrolling: "touch" }}>
@@ -1578,6 +1644,7 @@ function App() {
   const [toast, setToast] = useState(null);
   const [confermaEsci, setConfermaEsci] = useState(false);
   const [animaleAperto, setAnimaleAperto] = useState(null);
+  const [modificaAperta, setModificaAperta] = useState(false);
 
   const viste = useRef(null);
 
@@ -1679,6 +1746,8 @@ function App() {
 
   const nProposte = dati.richieste.filter((r) => r.stato === "proposta").length;
   const camp = <Campanella lista={dati.notifiche} onLette={segnaLette} onVai={() => { if (prenotando && prenotando.inviata) setPrenotando(null); setPagina("richieste"); }} />;
+  const animaleScheda = animaleAperto ? dati.animali.find((x) => x.id === animaleAperto) : null;
+  const chiudiScheda = () => { setModificaAperta(false); setAnimaleAperto(null); };
   return (
     <div className="ff-sans" style={{ backgroundColor: paper, minHeight: "100%" }}>
       {toast && (
@@ -1711,8 +1780,11 @@ function App() {
         )}
       </div>
       <BarraCliente pagina={pagina} onPagina={vaiPagina} badge={nProposte} inCorso={!!prenotando && !prenotando.inviata} />
-      {animaleAperto && dati.animali.find((x) => x.id === animaleAperto) && (
-        <SchedaAnimale key={animaleAperto} animale={dati.animali.find((x) => x.id === animaleAperto)} onClose={() => setAnimaleAperto(null)} onSalvato={carica} />
+      {animaleScheda && (
+        <SchedaAnimale key={"v-" + animaleAperto} animale={animaleScheda} onClose={chiudiScheda} onModifica={() => setModificaAperta(true)} />
+      )}
+      {animaleScheda && modificaAperta && (
+        <ModificaAnimale key={"m-" + animaleAperto} animale={animaleScheda} onClose={() => setModificaAperta(false)} onSalvato={carica} />
       )}
       {confermaEsci && (
         <Modale titolo="Uscire da questo telefono?" tono={coral}
